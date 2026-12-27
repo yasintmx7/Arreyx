@@ -13,6 +13,10 @@ npm run dev
 
 Open the local address printed by Next.js. The main routes are `/swap`, `/bridge`, `/pools`, `/portfolio`, `/orders`, `/liquidity`, `/safety`, and `/activity`. Vercel redirects the older `/app` path to `/swap`. The build is a static export.
 
+## Documentation
+
+Documentation lives at `/docs`, with sidebar navigation, searchable guides, page outlines, and light/dark themes. Provider connectivity checks live under Resources at `/docs/status`, outside the trading workspace. Vercel redirects the older `/status` address to `/docs/status`. All documentation routes are included in the static export.
+
 ## Verify
 
 ```sh
