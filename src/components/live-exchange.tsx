@@ -216,7 +216,7 @@ export function LiveExchange({ initialView }: { initialView?: View } = {}) {
     providers: [EthereumProvider({ walletConnect: walletConnectProjectId ? { projectId: walletConnectProjectId } : false }), SolanaProvider()],
     chains:chainCatalog.chains.length?{allow:chainCatalog.chains.filter(c=>c.mainnet!==false&&(c.chainType==='EVM'||c.chainType==='SVM')).map(c=>c.id)}:undefined,
     sdkConfig: { rpcUrls: configuredRpcUrls },
-    theme: { container: { border: '1px solid var(--border)', borderRadius: '16px', boxShadow: 'none' }, routesContainer: { borderRadius: '16px', boxShadow: 'none' }, colorSchemes: { dark: { palette: { primary: { main: '#a397ff' }, background: { default: '#101723', paper: '#172131' }, text: { primary: '#f4f5f7', secondary: '#aab2bf' } } }, light: { palette: { primary: { main: '#4559dc' }, background: { default: '#ffffff', paper: '#f5f7fb' }, text: { primary: '#1b2333', secondary: '#626d80' } } } } },
+    theme: { container: { minWidth: 0, boxSizing: 'border-box', border: '1px solid var(--border)', borderRadius: '16px', boxShadow: 'none' }, routesContainer: { borderRadius: '16px', boxShadow: 'none' }, colorSchemes: { dark: { palette: { primary: { main: '#a397ff' }, background: { default: '#101723', paper: '#172131' }, text: { primary: '#f4f5f7', secondary: '#aab2bf' } } }, light: { palette: { primary: { main: '#4559dc' }, background: { default: '#ffffff', paper: '#f5f7fb' }, text: { primary: '#1b2333', secondary: '#626d80' } } } } },
   }), [theme, view, widgetDefaults,chainCatalog.chains]);
   function toggleTheme() { const next = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('arreyx-theme', next); setTheme(next); }
   function openWallet() {

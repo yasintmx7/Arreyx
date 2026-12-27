@@ -18,7 +18,9 @@ async function response(handler, url, method = 'GET', body) { let raw = ''; cons
     await test('Production API modules load with native Node ESM resolution', async () => {
         const directory = fs.mkdtempSync(path.join(tmpdir(), 'arreyx-api-runtime-'));
         try {
-            fs.writeFileSync(path.join(directory, 'package.json'), '{"type":"module"}');
+            const packageConfig = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8'));
+            assert.equal(packageConfig.type, 'module', 'Vercel emits ESM: the deployed package must declare module type');
+            fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ type: packageConfig.type }));
             for (const file of ['src/lib/server-upstream.ts', 'src/lib/stock-registry-server.ts', 'api/earn.ts', 'api/stocks.ts', 'api/lifi/[...path].ts']) {
                 const destination = path.join(directory, file.replace(/\.ts$/, '.js'));
                 fs.mkdirSync(path.dirname(destination), { recursive: true });
