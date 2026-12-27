@@ -4,7 +4,10 @@
   "buildCommand": "npm run build",
   "outputDirectory": "out",
   "cleanUrls": true,
-  "redirects": [{ "source": "/app", "destination": "/swap", "permanent": true }],
+  "redirects": [
+    { "source": "/app", "destination": "/swap", "permanent": true },
+    { "source": "/status", "destination": "/docs/status", "permanent": true }
+  ],
   "headers": [
     {
       "source": "/(.*)",

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
-import { ToolShell } from './tool-shell';
 
 const services = [
   { name: 'LI.FI routes', url: 'https://li.quest/v1/chains' },
@@ -13,7 +12,7 @@ const services = [
 
 type Check = { name: string; ok: boolean; latency: number; detail: string };
 
-export function StatusPage() {
+export function StatusChecks() {
   const [checks, setChecks] = useState<Check[]>([]);
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -32,7 +31,5 @@ export function StatusPage() {
     });
     return () => { cancelAnimationFrame(frame); controller.abort(); };
   }, [refresh]);
-  return <ToolShell active="status" title="Service status" subtitle="Direct browser checks of the live data services used by ArreyX.">
-    <section className="tool-panel"><div className="status-heading"><div><h2 className="tool-section-title">Current checks</h2><p>{updated ? `Checked ${updated.toLocaleTimeString()}` : 'Starting checks…'}</p></div><button onClick={() => setRefresh(value => value + 1)} disabled={loading}><RefreshCw size={16} /> Refresh</button></div><div className="status-list">{services.map(service => { const check = checks.find(item => item.name === service.name); return <div key={service.name}><span className={check?.ok ? 'status-ok' : check ? 'status-fail' : ''}>{check?.ok ? <CheckCircle2 size={18} /> : check ? <XCircle size={18} /> : <RefreshCw size={18} />}</span><div><strong>{service.name}</strong><small>{check?.detail ?? 'Checking…'}</small></div><span>{check ? `${check.latency} ms` : '—'}</span></div>; })}</div><p className="safety-note">These checks confirm browser access to provider APIs at this moment. They do not guarantee that a specific route, token, order, RPC call, or transaction will succeed.</p></section>
-  </ToolShell>;
+  return <section id="current-checks" className="tool-panel docs-status-panel" aria-labelledby="current-checks-title"><div className="status-heading"><div><h2 id="current-checks-title" className="tool-section-title">Current checks</h2><p>{updated ? `Checked ${updated.toLocaleTimeString()}` : 'Starting checks…'}</p></div><button onClick={() => setRefresh(value => value + 1)} disabled={loading}><RefreshCw size={16} /> Refresh</button></div><div className="status-list">{services.map(service => { const check = checks.find(item => item.name === service.name); return <div key={service.name}><span className={check?.ok ? 'status-ok' : check ? 'status-fail' : ''}>{check?.ok ? <CheckCircle2 size={18} /> : check ? <XCircle size={18} /> : <RefreshCw size={18} />}</span><div><strong>{service.name}</strong><small>{check?.detail ?? 'Checking…'}</small></div><span>{check ? `${check.latency} ms` : '—'}</span></div>; })}</div><p className="safety-note">These checks confirm browser access to provider APIs at this moment. They do not guarantee that a specific route, token, order, RPC call, or transaction will succeed.</p></section>;
 }
