@@ -3,9 +3,10 @@ import path from 'node:path';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { tmpdir } from 'node:os';
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), fromRepo = createRequire(path.join(repo, 'package.json')), ts = fromRepo('typescript'), viem = fromRepo('viem');
-fromRepo.extensions['.ts'] = (loadedModule, file) => loadedModule._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText, file);
+fromRepo.extensions['.ts'] = (loadedModule, file) => loadedModule._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText.replace(/require\("(\.[^"]+)\.js"\)/g, 'require("$1.ts")'), file);
 function declaration(file, name) { const source = ts.createSourceFile(file, fs.readFileSync(path.join(repo, file), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX); let result; function walk(node) { if (ts.isFunctionDeclaration(node) && node.name?.text === name)
     result = node.getText(source); if (ts.isVariableDeclaration(node) && node.name.getText(source) === name)
     result = `const ${node.getText(source)};`; ts.forEachChild(node, walk); } walk(source); assert.ok(result); return result; }
@@ -14,6 +15,21 @@ const results = [];
 async function test(name, fn) { await fn(); results.push({ name, passed: true }); }
 async function response(handler, url, method = 'GET', body) { let raw = ''; const res = { statusCode: 200, setHeader() { }, end(value) { raw = value; } }; const req = { url, method, body, headers: { host: 'localhost' }, socket: { remoteAddress: 'test' } }; await handler(req, res); return { status: res.statusCode, body: JSON.parse(raw) }; }
 (async () => {
+    await test('Production API modules load with native Node ESM resolution', async () => {
+        const directory = fs.mkdtempSync(path.join(tmpdir(), 'arreyx-api-runtime-'));
+        try {
+            fs.writeFileSync(path.join(directory, 'package.json'), '{"type":"module"}');
+            for (const file of ['src/lib/server-upstream.ts', 'src/lib/stock-registry-server.ts', 'api/earn.ts', 'api/stocks.ts', 'api/lifi/[...path].ts']) {
+                const destination = path.join(directory, file.replace(/\.ts$/, '.js'));
+                fs.mkdirSync(path.dirname(destination), { recursive: true });
+                fs.writeFileSync(destination, ts.transpileModule(fs.readFileSync(path.join(repo, file), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText);
+            }
+            for (const file of ['api/earn.js', 'api/stocks.js', 'api/lifi/[...path].js']) {
+                const loaded = await import(pathToFileURL(path.join(directory, file)).href);
+                assert.equal(typeof loaded.default, 'function');
+            }
+        } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+    });
     const a = '0x0000000000000000000000000000000000000001', b = '0x0000000000000000000000000000000000000002', hash = '0x' + 'a'.repeat(64);
     await test('Reverted liquidity approval stops execution without confirming', async () => { const confirmed = []; const send = evaluate(declaration('src/components/liquidity-page.tsx', 'sendAndWait'), 'sendAndWait', { wallet: { account: a, provider: { request: async () => hash } }, client: { waitForTransactionReceipt: async () => ({ status: 'reverted' }) }, deployment: { name: 'Ethereum', explorer: 'https://example.test/' }, failTransaction() { }, saveTransaction() { }, confirmTransaction: x => confirmed.push(x), Date }); await assert.rejects(send({ to: b, data: '0x' }, 'Test'), /reverted/); assert.equal(confirmed.length, 0); });
     await test('Reverted revocation retains the allowance and shows an error', async () => { let allowance = { symbol: 'TEST', raw: 100n, formatted: '100', decimals: 18 }, error = null; const confirmed = []; const revoke = evaluate(declaration('src/components/safety-page.tsx', 'revoke'), 'revoke', { wallet: { account: a, chainId: 1, provider: { request: async () => hash } }, allowance, allowanceMatches: true, spender: b, token: a, networkId: 1, network: { name: 'Ethereum', explorer: 'https://example.test', chain: {} }, window: { confirm: () => true }, createPublicClient: () => ({ waitForTransactionReceipt: async () => ({ status: 'reverted' }) }), http: () => ({}), rpcUrlFor: () => undefined, getAddress: viem.getAddress, encodeFunctionData: viem.encodeFunctionData, erc20Abi: viem.erc20Abi, setBusy() { }, setError: v => error = v, setAllowance: v => allowance = v, failTransaction() { }, saveTransaction() { }, confirmTransaction: v => confirmed.push(v), Date }); await revoke(); assert.match(error, /reverted/); assert.equal(allowance.raw, 100n); assert.equal(confirmed.length, 0); });

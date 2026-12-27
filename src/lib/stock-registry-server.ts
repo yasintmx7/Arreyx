@@ -1,4 +1,4 @@
-import { ApiError, apiKey, upstream } from './server-upstream';
+import { ApiError, apiKey, upstream } from './server-upstream.js';
 export type StockAsset = {
     id: string;
     tokenSymbol: string;

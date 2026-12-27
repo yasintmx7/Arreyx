@@ -1,6 +1,6 @@
 import type { ServerResponse } from 'node:http';
-import { ApiError, boundary, fail, send, type ApiRequest } from '../src/lib/server-upstream';
-import { requireStocksApproval, stockRegistry, stockPrice } from '../src/lib/stock-registry-server';
+import { ApiError, boundary, fail, send, type ApiRequest } from '../src/lib/server-upstream.js';
+import { requireStocksApproval, stockRegistry, stockPrice } from '../src/lib/stock-registry-server.js';
 export default async function handler(req: ApiRequest, res: ServerResponse) { try {
     boundary(req);
     requireStocksApproval();
