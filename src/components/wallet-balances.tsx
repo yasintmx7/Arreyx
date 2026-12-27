@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Wallet } from 'lucide-react';
-import { createPublicClient, formatUnits, http, type Chain } from 'viem';
-import { arbitrum, avalanche, base, berachain, blast, bsc, gnosis, linea, mainnet, mantle, optimism, polygon, scroll, sonic, unichain, zksync } from 'viem/chains';
+import { createPublicClient, defineChain, formatUnits, http } from 'viem';
 import { rpcUrlFor, solanaRpcUrl } from '@/lib/network-config';
+import {useChainCatalog} from '@/hooks/use-chain-catalog';
 
 type Selection = { fromChain: number; fromToken: string; toChain: number; toToken: string };
 type BalanceRow = { key: string; symbol: string; amount: string; status: 'ready' | 'error' };
@@ -12,7 +12,6 @@ type BalanceState = { status: 'loading' | 'ready'; rows: BalanceRow[]; updatedAt
 
 const solanaId = 1151111081099710;
 const solanaNative = '11111111111111111111111111111111';
-const chains: Record<number, Chain> = { 1: mainnet, 42161: arbitrum, 8453: base, 56: bsc, 10: optimism, 137: polygon, 43114: avalanche, 100: gnosis, 534352: scroll, 59144: linea, 130: unichain, 146: sonic, 324: zksync, 5000: mantle, 81457: blast, 80094: berachain };
 const zeroAddress = '0x0000000000000000000000000000000000000000';
 const erc20 = [
   { type: 'function', name: 'balanceOf', stateMutability: 'view', inputs: [{ name: 'account', type: 'address' }], outputs: [{ type: 'uint256' }] },
@@ -39,12 +38,14 @@ export function WalletBalances({ accounts, selection }: { accounts: { evm: strin
   const networkId = selection.fromChain;
   const [refresh, setRefresh] = useState(0);
   const [balance, setBalance] = useState<BalanceState>({ status: 'loading', rows: [] });
-  const chain = chains[networkId];
+  const catalog=useChainCatalog();
+  const metadata=catalog.chains.find(item=>item.id===networkId);
+  const chain=useMemo(()=>metadata?.chainType==='EVM'&&metadata.metamask?.rpcUrls.length?defineChain({id:metadata.id,name:metadata.name,nativeCurrency:metadata.metamask.nativeCurrency,rpcUrls:{default:{http:metadata.metamask.rpcUrls}}}):undefined,[metadata]);
   const account = networkId === solanaId ? accounts.solana : accounts.evm;
   const tokens = useMemo(() => Array.from(new Set([
     selection.fromChain === networkId ? selection.fromToken : null,
     selection.toChain === networkId ? selection.toToken : null,
-  ].filter((address): address is string => Boolean(address && address !== zeroAddress && address !== solanaNative)).map(address => networkId === solanaId ? address : address.toLowerCase()))), [networkId, selection.fromChain, selection.fromToken, selection.toChain, selection.toToken]);
+  ].filter((address): address is string => Boolean(address && address !== zeroAddress && address !== solanaNative && address.toLowerCase() !== metadata?.nativeToken.address.toLowerCase())).map(address => networkId === solanaId ? address : address.toLowerCase()))), [networkId, selection.fromChain, selection.fromToken, selection.toChain, selection.toToken, metadata]);
 
   useEffect(() => {
     if (!account || !chain && networkId !== solanaId) return;
@@ -87,7 +88,7 @@ export function WalletBalances({ accounts, selection }: { accounts: { evm: strin
   }, [account, chain, networkId, tokens, refresh]);
 
   return <section className="balances-strip" aria-label="Connected wallet balances">
-    <span className="balances-strip-label"><Wallet size={14} /> {chain?.name ?? 'Solana'} balance</span>
+    <span className="balances-strip-label"><Wallet size={14} /> {metadata?.name ?? (networkId===solanaId?'Solana':'Network')} balance</span>
     {!account ? <span className="balances-strip-empty">—</span> : balance.status === 'loading' ? <span className="balances-strip-empty" role="status">Loading…</span> : <div className="balances-strip-list">{balance.rows.map(row => <span key={row.key} title={row.key}><strong className={row.status === 'error' ? 'balance-error' : ''}>{row.amount}</strong> {row.symbol}</span>)}</div>}
     <button aria-label="Refresh balances" title="Refresh balances" disabled={!account} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={15} /></button>
   </section>;

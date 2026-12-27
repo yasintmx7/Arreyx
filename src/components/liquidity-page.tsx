@@ -5,11 +5,12 @@ import { AlertTriangle, Droplets, ExternalLink, PlusCircle, X } from 'lucide-rea
 import { CurrencyAmount, NONFUNGIBLE_POSITION_MANAGER_ADDRESSES, Percent, Token, V3_CORE_FACTORY_ADDRESSES } from '@uniswap/sdk-core';
 import { FeeAmount, nearestUsableTick, NonfungiblePositionManager, Pool, Position, TickMath, TICK_SPACINGS, encodeSqrtRatioX96 } from '@uniswap/v3-sdk';
 import { base, mainnet } from 'viem/chains';
-import { createPublicClient, encodeFunctionData, erc20Abi, formatUnits, getAddress, http, isAddress, parseUnits, zeroAddress } from 'viem';
+import { createPublicClient, encodeFunctionData, erc20Abi, formatUnits, getAddress, http, isAddress, zeroAddress } from 'viem';
 import { ToolShell } from './tool-shell';
 import { useEvmWallet } from '@/hooks/use-evm-wallet';
 import { rpcUrlFor } from '@/lib/network-config';
-import { confirmTransaction, saveTransaction } from '@/lib/transaction-log';
+import {parseTokenAmount} from '@/lib/token-amount';
+import { confirmTransaction, failTransaction, saveTransaction } from '@/lib/transaction-log';
 
 const deployments = {
   1: { chain: mainnet, name: 'Ethereum', explorer: 'https://etherscan.io/tx/', defaults: ['0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2', '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48'] },
@@ -131,7 +132,7 @@ export function LiquidityPage() {
       const method = NonfungiblePositionManager.removeCallParameters(position, { tokenId: item.tokenId.toString(), liquidityPercentage: new Percent(percentage, 100), slippageTolerance: new Percent(50, 10_000), deadline: Math.floor(now / 1000) + 1200, burnToken: percentage === 100, collectOptions: { recipient: getAddress(wallet.account), expectedCurrencyOwed0: CurrencyAmount.fromRawAmount(sdk0, item.owed0.toString()), expectedCurrencyOwed1: CurrencyAmount.fromRawAmount(sdk1, item.owed1.toString()) } });
       const hash = await wallet.provider.request<`0x${string}`>({ method: 'eth_sendTransaction', params: [{ from: wallet.account, to: manager, data: method.calldata, value: `0x${BigInt(method.value).toString(16)}` }] });
       saveTransaction({ hash, title: `Remove ${percentage}% Uniswap V3 liquidity`, network: deployment.name, explorer: deployment.explorer, createdAt: now, status: 'pending' });
-      await client.waitForTransactionReceipt({ hash }); confirmTransaction(hash);
+      const receipt = await client.waitForTransactionReceipt({ hash }); if (receipt.status !== 'success') {failTransaction(hash);throw new Error('Transaction reverted. No successful position change was confirmed.');} confirmTransaction(hash);
       setTx({ kind: 'success', hash, message: `${percentage}% liquidity removed and available tokens collected.` });
       await loadPositions();
     } catch (reason) { setTx({ kind: 'error', message: reason instanceof Error ? reason.message : 'Liquidity removal failed.' }); }
@@ -160,7 +161,8 @@ export function LiquidityPage() {
         if (!wallet.provider || !wallet.account) throw new Error('Connect an EVM wallet first.');
         const hash = await wallet.provider.request<`0x${string}`>({ method: 'eth_sendTransaction', params: [{ from: wallet.account, to: request.to, data: request.data, value: request.value ?? '0x0' }] });
         saveTransaction({ hash, title, network: deployment.name, explorer: deployment.explorer, createdAt: Date.now(), status: 'pending' });
-        await client.waitForTransactionReceipt({ hash });
+        const receipt = await client.waitForTransactionReceipt({ hash });
+        if (receipt.status !== 'success') {failTransaction(hash);throw new Error('Transaction reverted. Review the explorer receipt before retrying.');}
         confirmTransaction(hash);
         return hash;
       };
@@ -181,8 +183,8 @@ export function LiquidityPage() {
       const sdkB = new Token(networkId, metaB.address, metaB.decimals, metaB.symbol);
       const sdk0 = sdkA.sortsBefore(sdkB) ? sdkA : sdkB;
       const sdk1 = sdkA.sortsBefore(sdkB) ? sdkB : sdkA;
-      const rawA = parseUnits(amountA, metaA.decimals);
-      const rawB = parseUnits(amountB, metaB.decimals);
+      const rawA = parseTokenAmount(amountA, metaA.decimals);
+      const rawB = parseTokenAmount(amountB, metaB.decimals);
       if (rawA <= 0n || rawB <= 0n) throw new Error('Token amounts must be greater than zero.');
       const amount0 = sdkA.equals(sdk0) ? rawA : rawB;
       const amount1 = sdkA.equals(sdk0) ? rawB : rawA;
@@ -200,7 +202,7 @@ export function LiquidityPage() {
       } else {
         if (!initialPrice || Number(initialPrice) <= 0) throw new Error(`This ${feeLabel} pool does not exist. Enter the initial price to create it.`);
         const oneA = 10n ** BigInt(metaA.decimals);
-        const pricedB = parseUnits(initialPrice, metaB.decimals);
+        const pricedB = parseTokenAmount(initialPrice, metaB.decimals);
         const sqrtPrice = sdkA.equals(sdk0) ? encodeSqrtRatioX96(pricedB.toString(), oneA.toString()) : encodeSqrtRatioX96(oneA.toString(), pricedB.toString());
         pool = new Pool(sdk0, sdk1, fee, sqrtPrice.toString(), '0', TickMath.getTickAtSqrtRatio(sqrtPrice));
       }
@@ -228,7 +230,7 @@ export function LiquidityPage() {
       <div className="liquidity-warning"><AlertTriangle size={16} /><span>Use wrapped native token contracts such as WETH. Direct native ETH is not accepted by this ERC-20 position form.</span></div>
       <button className="tool-primary" disabled={disabled} onClick={beginReview}><PlusCircle size={18} /> {disabled ? 'Waiting for wallet…' : wallet.account ? 'Review position' : 'Connect wallet'}</button>
     </section>
-    <aside className="tool-panel liquidity-summary"><h2 className="tool-section-title">Transaction details</h2><dl><div><dt>Protocol</dt><dd>Uniswap V3</dd></div><div><dt>Network</dt><dd>{deployment.name}</dd></div><div><dt>Position range</dt><dd>Full range</dd></div><div><dt>Fee tier</dt><dd>{feeLabel}</dd></div><div><dt>Approval policy</dt><dd>Exact amounts</dd></div><div><dt>Position type</dt><dd>Transferable NFT</dd></div></dl><p>Full-range positions stay active across all prices but may earn less than concentrated positions. Token contracts, balances, pool state, approvals, and transactions are read directly from the selected network.</p></aside>
+    <aside className="tool-panel liquidity-summary"><div className="position-preview" aria-label="Full-range position preview"><strong>{amountA || '0'} / {amountB || '0'}</strong><div><span>{deployment.name}</span><span>{feeLabel} fee · full range</span></div><svg viewBox="0 0 300 90" aria-hidden="true"><path d="M10 70V25H290V70" /></svg><div><span>All prices</span><span>Preview · not a live quote</span></div></div><h2 className="tool-section-title">Transaction details</h2><dl><div><dt>Protocol</dt><dd>Uniswap V3</dd></div><div><dt>Network</dt><dd>{deployment.name}</dd></div><div><dt>Position range</dt><dd>Full range</dd></div><div><dt>Fee tier</dt><dd>{feeLabel}</dd></div><div><dt>Approval policy</dt><dd>Exact amounts</dd></div><div><dt>Position type</dt><dd>Transferable NFT</dd></div></dl><p>Full-range positions stay active across all prices but may earn less than concentrated positions. Token contracts, balances, pool state, approvals, and transactions are read directly from the selected network.</p></aside>
     </div>
     <section className="tool-panel positions-panel"><div className="positions-heading"><div><h2 className="tool-section-title">Your positions</h2><p className="tool-section-copy">Read Uniswap V3 position NFTs owned by the connected wallet on {deployment.name}.</p></div><button className="tool-secondary-button" disabled={disabled || positionsState === 'loading'} onClick={loadPositions}>{positionsState === 'loading' ? 'Loading…' : 'Load positions'}</button></div>{positionsError && <div className="tool-alert error">{positionsError}</div>}{positionsState === 'ready' && positions.length === 0 && <p className="positions-empty">No Uniswap V3 positions found for this wallet on {deployment.name}.</p>}{positions.length > 0 && <div className="positions-list">{positions.map(item => <article key={item.tokenId.toString()}><div><span>Position #{item.tokenId.toString()}</span><strong>{item.token0.symbol} / {item.token1.symbol}</strong><small>{Number(item.fee) / 10_000}% fee · liquidity {item.liquidity.toString()}</small><small>Owed: {formatUnits(item.owed0, item.token0.decimals)} {item.token0.symbol} · {formatUnits(item.owed1, item.token1.decimals)} {item.token1.symbol}</small></div><div><button disabled={disabled} onClick={() => removePosition(item, 25)}>Remove 25%</button><button disabled={disabled} onClick={() => removePosition(item, 50)}>Remove 50%</button><button className="danger" disabled={disabled} onClick={() => removePosition(item, 100)}>Remove all</button></div></article>)}</div>}</section>
     <dialog ref={reviewDialog} className="review-dialog" onClose={() => setReviewing(false)} aria-labelledby="liquidity-review-title"><div className="review-dialog-head"><div><span>TRANSACTION REVIEW</span><h2 id="liquidity-review-title">Confirm position details</h2></div><button aria-label="Close review" onClick={() => setReviewing(false)}><X size={18} /></button></div><div className="review-assets"><div><span>Token A</span><strong>{amountA}</strong><small>{tokenA}</small></div><div><span>Token B</span><strong>{amountB}</strong><small>{tokenB}</small></div></div><dl className="review-list"><div><dt>Network</dt><dd>{deployment.name}</dd></div><div><dt>Protocol</dt><dd>Uniswap V3</dd></div><div><dt>Fee tier</dt><dd>{feeLabel}</dd></div><div><dt>Range</dt><dd>Full range</dd></div><div><dt>Maximum slippage</dt><dd>{slippage}%</dd></div><div><dt>Approvals</dt><dd>Exact token amounts</dd></div></dl><div className="liquidity-warning"><AlertTriangle size={16} /><span>If this pool does not exist, the entered initial price can initialize it. Verify both contract addresses and amounts before continuing.</span></div><div className="review-dialog-actions"><button className="tool-secondary-button" onClick={() => setReviewing(false)}>Go back</button><button className="tool-primary" onClick={() => { setReviewing(false); submit(); }}>Continue to wallet</button></div></dialog>

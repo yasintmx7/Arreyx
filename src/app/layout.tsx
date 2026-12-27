@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import './app-design.css';
 export const metadata: Metadata = {
-  metadataBase: new URL('https://arreyfinance.vercel.app'),
+  metadataBase: new URL('https://arreyx.vercel.app'),
   applicationName: 'ArreyX',
   title: { default: 'ArreyX — Trade and manage onchain assets', template: '%s | ArreyX' },
   description: 'Swap, bridge, place orders, manage liquidity, inspect pools, and review wallet assets with live provider data.',

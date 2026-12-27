@@ -177,7 +177,7 @@
 .finalCta > :not(svg) { position: relative; }.finalCta .eyebrow { justify-content: center; font-size: 9px; }
 .finalCta h2 { margin: 18px 0; font-family: var(--home-display),sans-serif; font-size: clamp(38px,4.5vw,62px); line-height: 1.08; font-weight: 500; letter-spacing: -.05em; }
 .finalCta > p:not(.eyebrow) { color: var(--hp-body); font-size: 12px; line-height: 1.8; }.finalCta > a { margin-top: 28px; }
-.footer { width: 100%; margin: 0; padding: 0; border-top: 1px solid var(--hp-line); background: #080c14; color: var(--hp-muted); }
+.footer { display: block; width: 100%; margin: 0; padding: 0; border-top: 1px solid var(--hp-line); background: #080c14; color: var(--hp-muted); }
 .footerMain { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 80px; padding-top: 54px; padding-bottom: 50px; }
 .footerBrand > p { margin: 18px 0; color: var(--hp-muted); font-size: 12px; line-height: 1.9; }.footerBrand > a:last-child { display: inline-flex; align-items: center; gap: 6px; color: var(--hp-body); font-size: 11px; }
 .footerMain > nav { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; }.footerMain nav h2 { margin-bottom: 8px; color: var(--hp-text); font-size: 11px; font-weight: 600; }.footerMain nav a { color: var(--hp-muted); font-size: 11px; line-height: 1.8; }.footerMain nav a:hover { color: var(--hp-text); }
