@@ -1,5 +1,5 @@
 import type { ServerResponse } from 'node:http';
-import { apiKey, ApiError, boundary, fail, send, upstream, type ApiRequest } from '../src/lib/server-upstream';
+import { apiKey, ApiError, boundary, fail, send, upstream, type ApiRequest } from '../src/lib/server-upstream.js';
 type Vault = {
     address: string;
     chainId: number;

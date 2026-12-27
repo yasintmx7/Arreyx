@@ -1,6 +1,6 @@
 import type { ServerResponse } from 'node:http';
-import { ApiError, boundary, fail, jsonBody, send, upstream, type ApiRequest } from '../../src/lib/server-upstream';
-import { identifyStock, privateLifiHeaders, requireStocksApproval, stockPrice } from '../../src/lib/stock-registry-server';
+import { ApiError, boundary, fail, jsonBody, send, upstream, type ApiRequest } from '../../src/lib/server-upstream.js';
+import { identifyStock, privateLifiHeaders, requireStocksApproval, stockPrice } from '../../src/lib/stock-registry-server.js';
 const paths = new Set(['chains', 'tokens', 'token', 'tools', 'connections', 'quote', 'quote/toAmount', 'quote/contractCalls', 'status', 'advanced/routes', 'advanced/stepTransaction', 'advanced/possibilities', 'gas/suggestion', 'analytics/transfers', 'relayer/quote', 'relayer/relay', 'advanced/relay', 'patcher']);
 const address = (value: unknown) => typeof value === 'string' && /^0x[a-fA-F0-9]{40}$/.test(value) && !/^0x0{40}$/.test(value);
 export default async function handler(req: ApiRequest, res: ServerResponse) {
