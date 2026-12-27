@@ -1,4 +1,4 @@
-export type AppTransaction = { hash: string; title: string; network: string; explorer: string; createdAt: number; status: 'pending' | 'confirmed' };
+export type AppTransaction = { hash: string; title: string; network: string; explorer: string; createdAt: number; status: 'pending' | 'confirmed' | 'failed' };
 
 const key = 'arreyx-transactions';
 function read(): AppTransaction[] {
@@ -9,3 +9,5 @@ function write(items: AppTransaction[]) { localStorage.setItem(key, JSON.stringi
 export function getTransactions() { return read(); }
 export function saveTransaction(transaction: AppTransaction) { write([transaction, ...read().filter(item => item.hash !== transaction.hash)]); }
 export function confirmTransaction(hash: string) { write(read().map(item => item.hash === hash ? { ...item, status: 'confirmed' as const } : item)); }
+
+export function failTransaction(hash:string){write(read().map(item=>item.hash===hash?{...item,status:'failed' as const}:item));}

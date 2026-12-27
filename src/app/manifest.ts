@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Swap, bridge, place orders, manage liquidity, and inspect on-chain assets.',
     start_url: '/swap',
     display: 'standalone',
-    background_color: '#101113',
-    theme_color: '#101113',
+    background_color: '#090e18',
+    theme_color: '#090e18',
     icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }],
   };
 }

@@ -92,7 +92,7 @@ export const docsPages: DocsPage[] = [
   {
     slug: 'portfolio', title: 'Portfolio', group: 'Your assets', description: 'Review indexed balances and available USD prices.',
     sections: [
-      { id: 'supported-indexers', title: 'Supported indexes', paragraphs: ['Portfolio reads public Blockscout indexes for Ethereum, Base, Arbitrum, OP Mainnet, and Gnosis. Choose one network or All supported to review indexed balances.'] },
+      { id: 'supported-indexers', title: 'Supported indexes', paragraphs: ['Portfolio reads public Blockscout indexes for Ethereum, Base, Arbitrum, OP Mainnet, and Gnosis. Choose one network or All supported to review indexed balances. Allocation can be grouped by chain or token. Search assets, hide values, and optionally hide balances under $1. Unpriced assets are excluded from USD totals. Historical value is not invented when the indexers do not supply it.'] },
       { id: 'balances-and-prices', title: 'Balances and prices', paragraphs: ['The priced total uses available exchange rates. Some tokens have no price data. Enable Show unpriced assets to include them in the list. Indexers can lag behind recent transactions, so use the explorer to verify a balance when necessary.'], note: 'An unexpected token in your wallet is not an endorsement. Spam and malicious tokens can appear in public indexes.' },
       { id: 'refresh-and-filter', title: 'Refresh and filter', paragraphs: ['Use the refresh control to request updated data. Search by token name, symbol, network, or contract. If an indexer is unavailable, the page identifies the affected network.'] },
     ],
@@ -108,7 +108,7 @@ export const docsPages: DocsPage[] = [
   {
     slug: 'networks', title: 'Supported networks', group: 'Resources', description: 'Network availability depends on the tool and its provider.',
     sections: [
-      { id: 'swaps-and-bridges', title: 'Swaps and bridges', paragraphs: ['The exchange exposes Ethereum, Arbitrum, Base, BNB Chain, OP Mainnet, Polygon, Avalanche, Gnosis, Scroll, Linea, Solana, Unichain, Sonic, zkSync, Mantle, Blast, and Berachain.', 'LI.FI’s current catalog and routes determine which assets and network pairs are available. Listing a network does not guarantee a route for every token.'] },
+      { id: 'swaps-and-bridges', title: 'Swaps and bridges', paragraphs: ['Swap and Bridge load mainnet EVM and Solana networks from LI.FI’s live catalog. Search the network selector by name or chain ID. Robinhood Chain, Arc, and Ink are available when the provider returns them; assets and executable routes remain subject to provider availability. Arc uses USDC for gas.', 'LI.FI’s current catalog and routes determine which assets and network pairs are available. Listing a network does not guarantee a route for every token.'] },
       { id: 'tool-coverage', title: 'Tool coverage', table: { headers: ['Tool', 'Coverage'], rows: [['Liquidity', 'Ethereum and Base.'], ['Portfolio', 'Ethereum, Base, Arbitrum, OP Mainnet, and Gnosis indexes.'], ['Token safety', 'Ethereum, Base, Arbitrum, BNB Chain, and Polygon.'], ['Orders', 'Networks available in the embedded CoW Protocol interface.']] } },
       { id: 'wallet-compatibility', title: 'Wallet compatibility', paragraphs: ['Use an EVM wallet for EVM assets and a Solana-compatible wallet for Solana. Portfolio, direct liquidity, and allowance tools currently use an injected EVM wallet extension. A wallet connected inside the exchange may need to be connected separately for another tool.'] },
     ],

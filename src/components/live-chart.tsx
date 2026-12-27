@@ -37,20 +37,21 @@ const settings: Record<Range, { timeframe: string; limit: number }> = {
 };
 
 function price(value: number) {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumSignificantDigits: 7 }).format(value);
 }
 
 function validCandle(value: unknown): value is Candle {
   return Array.isArray(value) && value.length >= 6 && value.slice(0, 6).every(item => typeof item === 'number' && Number.isFinite(item)) && value[0] > 0 && value[1] > 0 && value[4] > 0;
 }
 
-export function LiveChart({ selection }: { selection: Selection }) {
+export function LiveChart({ selection,networkOverride,selectedPool }: { selection: Selection;networkOverride?:{gecko:string;name:string};selectedPool?:{address:string;name:string;baseAddress:string;quoteAddress:string} }) {
   const [range, setRange] = useState<Range>('24H');
   const [refresh, setRefresh] = useState(0);
   const [chart, setChart] = useState<ChartState>({ status: 'loading', candles: [], fetchedAt: 0 });
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [pool, setPool] = useState<{ address: string; name: string; side: 'base' | 'quote'; matchedPair: boolean } | null>(null);
-  const network = geckoNetworks[selection.fromChain];
+  const poolAddress=selectedPool?.address,poolName=selectedPool?.name,poolBase=selectedPool?.baseAddress,poolQuote=selectedPool?.quoteAddress;
+  const network = networkOverride?.gecko??geckoNetworks[selection.fromChain];
   const source = chartAddress(selection.fromChain, selection.fromToken);
   const target = selection.fromChain === selection.toChain ? chartAddress(selection.toChain, selection.toToken) : null;
 
@@ -63,7 +64,7 @@ export function LiveChart({ selection }: { selection: Selection }) {
       if (!network || !source) throw new Error('Unsupported chart network');
       const cacheKey = `${network}:${tokenId(source, network)}`;
       const cached = poolCache.get(cacheKey);
-      let candidates = cached && Date.now() - cached.fetchedAt < 300_000 ? cached.data : null;
+      let candidates:Pool[]|null = poolAddress&&poolBase&&poolQuote?[{attributes:{address:poolAddress,name:poolName},relationships:{base_token:{data:{id:`${network}_${tokenId(poolBase,network)}`}},quote_token:{data:{id:`${network}_${tokenId(poolQuote,network)}`}}}}]:cached && Date.now() - cached.fetchedAt < 300_000 ? cached.data : null;
       if (!candidates) {
         const poolsBody = await apiJson<{ data?: Pool[] }>(`https://api.geckoterminal.com/api/v2/networks/${network}/tokens/${source}/pools?page=1`, controller.signal);
         candidates = poolsBody.data ?? [];
@@ -87,7 +88,7 @@ export function LiveChart({ selection }: { selection: Selection }) {
     const timer = window.setTimeout(() => { load().catch((error: unknown) => { if (!controller.signal.aborted) setChart({ status: 'error', candles: [], fetchedAt: 0, error: error instanceof Error ? error.message : 'Market data could not be loaded.' }); }); }, 350);
     const interval = window.setInterval(() => setRefresh(value => value + 1), 60_000);
     return () => { controller.abort(); window.clearTimeout(timer); window.clearInterval(interval); };
-  }, [range, refresh, network, source, target]);
+  }, [range, refresh, network, source, target,poolAddress,poolName,poolBase,poolQuote]);
 
   const shape = useMemo(() => {
     if (chart.status !== 'ready' || chart.candles.length < 2) return null;
@@ -119,9 +120,9 @@ export function LiveChart({ selection }: { selection: Selection }) {
   }
 
   return <section className="market-chart" aria-label="Live selected token market chart">
-    <div className="chart-heading"><div><span className="chart-kicker"><span /> {networkNames[selection.fromChain]?.toUpperCase() ?? 'MARKET'} MARKET</span><h2>{pool?.name ?? 'Selected token'}</h2><p>{pool ? `${pool.matchedPair ? 'Selected token pair' : 'Top available pool for source token'} · USD price of ${selection.fromToken.toLowerCase() === nativeAddress || selection.fromToken === solanaNative ? 'wrapped native token' : 'source token'}` : 'Finding a live pool for the selected source token'}</p></div><button className="chart-refresh" aria-label="Refresh chart" onClick={() => { setChart(previous => ({ ...previous, status: 'loading' })); setRefresh(value => value + 1); }}><RefreshCw size={17} /></button></div>
+    <div className="chart-heading"><div><span className="chart-kicker"><span /> {(networkOverride?.name??networkNames[selection.fromChain])?.toUpperCase() ?? 'MARKET'} MARKET</span><h2>{pool?.name ?? 'Selected token'}</h2><p>{pool ? `${pool.matchedPair ? 'Selected token pair' : 'Top available pool for source token'} · USD price of ${selection.fromToken.toLowerCase() === nativeAddress || selection.fromToken === solanaNative ? 'wrapped native token' : 'source token'}` : 'Finding a live pool for the selected source token'}</p></div><button className="chart-refresh" aria-label="Refresh chart" onClick={() => { setChart(previous => ({ ...previous, status: 'loading' })); setRefresh(value => value + 1); }}><RefreshCw size={17} /></button></div>
     <div className="chart-summary"><div><strong>{shape ? price(active?.[4] ?? shape.last) : '—'}</strong><span className={shape?.rising ? 'chart-up' : 'chart-down'}>{shape ? `${shape.change >= 0 ? '+' : ''}${shape.change.toFixed(2)}%` : '—'} <small>in {range.toLowerCase()}</small></span></div><span>{active ? new Date(active[0] * 1000).toLocaleString() : chart.status === 'ready' && shape ? `Last candle ${new Date(shape.candles.at(-1)![0] * 1000).toLocaleString()}` : 'Market data'}</span></div>
-    <div className="chart-canvas">{shape ? <svg viewBox="0 0 620 240" role="img" aria-label={`${range} selected token USD price chart; latest ${price(shape.last)}`} onPointerMove={event => track(event.clientX, event.currentTarget)} onPointerLeave={() => setHoverIndex(null)}><defs><linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={shape.rising ? '#7488ff' : '#f08c91'} stopOpacity=".25"/><stop offset="100%" stopColor={shape.rising ? '#7488ff' : '#f08c91'} stopOpacity="0"/></linearGradient></defs>{[0,1,2,3].map(index => <g key={index}><line x1="16" x2="596" y1={18 + index * 63.3} y2={18 + index * 63.3} className="chart-grid-line"/><text x="605" y={22 + index * 63.3} className="chart-axis" textAnchor="end">{Math.round(shape.max - index / 3 * (shape.max - shape.min)).toLocaleString()}</text></g>)}<path d={shape.area} fill="url(#chart-fill)"/><path d={shape.line} fill="none" stroke={shape.rising ? '#8798ff' : '#f08c91'} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/>{active && hoverIndex !== null && <g><line x1={shape.x(hoverIndex)} x2={shape.x(hoverIndex)} y1="18" y2="220" className="chart-crosshair"/><circle cx={shape.x(hoverIndex)} cy={shape.y(active[4])} r="5" fill={shape.rising ? '#8798ff' : '#f08c91'} stroke="var(--surface)" strokeWidth="2"/></g>}</svg> : <div className="chart-placeholder" role="status">{chart.status === 'error' ? chart.error : 'Loading live market candles…'}</div>}</div>
+    <div className="chart-canvas">{shape ? <svg viewBox="0 0 620 240" role="img" aria-label={`${range} selected token USD price chart; latest ${price(shape.last)}`} onPointerMove={event => track(event.clientX, event.currentTarget)} onPointerLeave={() => setHoverIndex(null)}><defs><linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={shape.rising ? '#7488ff' : '#f08c91'} stopOpacity=".25"/><stop offset="100%" stopColor={shape.rising ? '#7488ff' : '#f08c91'} stopOpacity="0"/></linearGradient></defs>{[0,1,2,3].map(index => <g key={index}><line x1="16" x2="596" y1={18 + index * 63.3} y2={18 + index * 63.3} className="chart-grid-line"/><text x="605" y={22 + index * 63.3} className="chart-axis" textAnchor="end">{Math.round(shape.max - index / 3 * (shape.max - shape.min)).toLocaleString()}</text></g>)}<path d={shape.area} fill="url(#chart-fill)"/><path className="app-chart-line" pathLength="1" d={shape.line} fill="none" stroke={shape.rising ? '#8798ff' : '#f08c91'} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/>{active && hoverIndex !== null && <g><line x1={shape.x(hoverIndex)} x2={shape.x(hoverIndex)} y1="18" y2="220" className="chart-crosshair"/><circle cx={shape.x(hoverIndex)} cy={shape.y(active[4])} r="5" fill={shape.rising ? '#8798ff' : '#f08c91'} stroke="var(--surface)" strokeWidth="2"/></g>}</svg> : <div className="chart-placeholder" role="status">{chart.status === 'error' ? chart.error : 'Loading live market candles…'}</div>}</div>
     <div className="chart-bottom"><div className="chart-ranges" aria-label="Chart range">{(['24H', '7D', '30D'] as Range[]).map(option => <button key={option} className={range === option ? 'active' : ''} aria-pressed={range === option} onClick={() => { setRange(option); setHoverIndex(null); setChart(previous => ({ ...previous, status: 'loading' })); }}>{option}</button>)}</div><span>{chart.status === 'ready' ? `Fetched ${new Date(chart.fetchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Awaiting data'}</span></div>
     <div className="chart-foot"><p>USD candles come from {pool?.matchedPair ? 'a pool for the selected pair' : 'an available pool for the source token'} and may differ from executable LI.FI routes. Refreshes every minute.</p>{pool && <a href={`https://www.geckoterminal.com/${network}/pools/${encodeURIComponent(pool.address)}`} target="_blank" rel="noopener noreferrer">View source pool <ArrowUpRight size={14} /></a>}</div>
   </section>;
