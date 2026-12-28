@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef} from 'react';
 import Link from 'next/link';
-import {stocksEnabled} from '@/lib/feature-flags';
+
 import { ChevronDown } from 'lucide-react';
 
 const primary = [
@@ -13,7 +13,7 @@ const primary = [
 
 const tools = [
   {href:'/earn',label:'Earn',key:'earn'},
-  ...(stocksEnabled?[{href:'/stocks',label:'Stock tokens',key:'stocks'}]:[]),
+  {href:'/stocks',label:'Stock tokens',key:'stocks'},
   { href: '/docs', label: 'Documentation', key: 'docs' },
   { href: '/activity', label: 'Activity', key: 'activity' },
   { href: '/orders', label: 'Orders', key: 'orders' },

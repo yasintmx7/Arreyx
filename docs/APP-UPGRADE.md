@@ -37,9 +37,11 @@ The Earn endpoint returned `401 Missing x-lifi-api-key header` during live verif
 
 The published Earn OpenAPI and installed SDK disagree on APY units. APY stays unavailable by default. After confirming the authenticated response contract, set private `LIFI_EARN_APY_UNIT` to `fraction` or `percent` as appropriate. Do not guess or automatically infer a unit from the magnitude. See [Earn overview](https://docs.li.fi/earn/overview), [Composer overview](https://docs.li.fi/composer/overview), and [Earn OpenAPI](https://docs.li.fi/earn-openapi.yaml).
 
-## Stocks: off until owner confirms LI.FI approval
+## LI.FI RWA Stocks: off until owner confirms LI.FI approval
 
-No environment flags have been enabled. The navigation entry is hidden, `/stocks` renders a disabled state, and both Stocks API boundaries reject requests without approval. Do not activate these gates until the owner explicitly confirms LI.FI integrator/asset/jurisdiction approval:
+The later direct issuer/pool integration is documented in [STOCK-TOKENS.md](./STOCK-TOKENS.md). `/stocks` now uses that independent Base/Robinhood integration. The flags and approval requirements below apply to the LI.FI RWA server boundary, not to verified direct pool routes.
+
+No LI.FI RWA environment flags have been enabled. The LI.FI RWA API boundaries reject requests without approval. The separate direct stock-token page is now visible. Do not activate the LI.FI gates until the owner explicitly confirms integrator/asset/jurisdiction approval:
 
 - `NEXT_PUBLIC_ENABLE_STOCKS=true` requires a new frontend build.
 - Private `LIFI_RWA_APPROVED=true` enables the server boundary.

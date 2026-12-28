@@ -1,5 +1,7 @@
 import { ApiError, apiKey, upstream } from './server-upstream.js';
 export type StockAsset = {
+    tokenDecimals?: number;
+    tradingCapabilities?: Record<string, { whole?: string; fractional?: string }>;
     id: string;
     tokenSymbol: string;
     tokenName: string;

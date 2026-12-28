@@ -21,12 +21,13 @@ async function response(handler, url, method = 'GET', body) { let raw = ''; cons
             const packageConfig = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8'));
             assert.equal(packageConfig.type, 'module', 'Vercel emits ESM: the deployed package must declare module type');
             fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ type: packageConfig.type }));
-            for (const file of ['src/lib/server-upstream.ts', 'src/lib/stock-registry-server.ts', 'api/earn.ts', 'api/stocks.ts', 'api/lifi/[...path].ts']) {
+            for (const file of ['src/lib/server-upstream.ts', 'src/lib/stock-registry-server.ts', 'src/lib/base-stock-types.ts', 'src/lib/base-stock-router.ts', 'src/lib/base-stock-data.ts', 'src/lib/base-stock-quote.ts', 'src/lib/stock-networks.ts', 'api/base-stocks.ts', 'api/earn.ts', 'api/stocks.ts', 'api/lifi/[...path].ts']) {
                 const destination = path.join(directory, file.replace(/\.ts$/, '.js'));
                 fs.mkdirSync(path.dirname(destination), { recursive: true });
-                fs.writeFileSync(destination, ts.transpileModule(fs.readFileSync(path.join(repo, file), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText);
+                const output = ts.transpileModule(fs.readFileSync(path.join(repo, file), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
+                fs.writeFileSync(destination, output.replace(/from (['"])(viem(?:\/chains)?)\1/g, (_, quote, name) => `from ${quote}${import.meta.resolve(name)}${quote}`));
             }
-            for (const file of ['api/earn.js', 'api/stocks.js', 'api/lifi/[...path].js']) {
+            for (const file of ['api/earn.js', 'api/stocks.js', 'api/lifi/[...path].js', 'api/base-stocks.js']) {
                 const loaded = await import(pathToFileURL(path.join(directory, file)).href);
                 assert.equal(typeof loaded.default, 'function');
             }
