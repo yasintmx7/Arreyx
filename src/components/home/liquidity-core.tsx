@@ -7,7 +7,7 @@ import styles from './home.module.css';
 
 export type Asset = { id: string; name: string; symbol: string; deployments: { chainId: number; contractAddress: string }[] };
 type Price = { bid: number; ask: number; halted: boolean; at: string };
-const stockDomains: Record<string,string> = { AAPL:'apple.com', MSFT:'microsoft.com', NVDA:'nvidia.com', TSLA:'tesla.com', AMZN:'amazon.com', GOOGL:'abc.xyz', GOOG:'abc.xyz', META:'meta.com', P:'everpure.com', CRM:'salesforce.com', CIEN:'ciena.com', ON:'onsemi.com', AMD:'amd.com', NFLX:'netflix.com', COIN:'coinbase.com' };
+const stockDomains: Record<string,string> = { AAPL:'apple.com', MSFT:'microsoft.com', NVDA:'nvidia.com', TSLA:'tesla.com', AMZN:'amazon.com', GOOGL:'google.com', GOOG:'google.com', META:'meta.com', P:'everpure.com', CRM:'salesforce.com', CIEN:'ciena.com', ON:'onsemi.com', AMD:'amd.com', NFLX:'netflix.com', COIN:'coinbase.com' };
 export function StockLogo({asset}:{asset:Asset}) {
   const [failed,setFailed]=useState(false);
   const domain=stockDomains[asset.symbol.toUpperCase()];
@@ -53,7 +53,7 @@ export function LiquidityCore({assets}:{assets:Asset[]}) {
       if (!w || !h) return;
       ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
       const t = reduced.matches ? 0 : time/1000;
-      nodes.forEach(node=>{const stock=node.dataset.orbit==='stock';const i=Number(node.dataset.index);const count=Number(node.dataset.count);const angle=t*(stock?-.16:.22)+i*2*Math.PI/count;const rx=stock?Math.min(w/2-26,174):Math.min(w*.29,115);const ry=stock?176:110;node.style.transform='translate(-50%,-50%) translate('+Math.cos(angle)*rx+'px,'+Math.sin(angle)*ry+'px)';});
+      nodes.forEach(node=>{const stock=node.dataset.orbit==='stock';const i=Number(node.dataset.index);const count=Number(node.dataset.count);const angle=t*(stock?-.16:.22)+i*2*Math.PI/count;const rx=stock?Math.min(w/2-26,174):Math.min(w*.29,115);const ry=stock?Math.min(h*.41,176):Math.min(h*.27,110);const depth=.5+.5*Math.sin(angle);node.style.zIndex=String(Math.round(10+depth*10));node.style.transform='translate(-50%,-50%) translate('+Math.cos(angle)*rx+'px,'+Math.sin(angle)*ry+'px) scale('+(0.86+depth*.22)+')';});
       const radius = Math.min(w*.42,175), cycle = Math.floor(t/2), phase = (t%2)/2;
       const a = cycle*Math.PI/3, b = a+Math.PI*2/3;
       const point = (p:number) => {
@@ -64,16 +64,17 @@ export function LiquidityCore({assets}:{assets:Asset[]}) {
         const x=((i*73.73)%997)/997*w, y=((i*131.37)%991)/991*h;
         ctx.fillStyle='#b6d9ff';ctx.globalAlpha=.12+.22*(.5+.5*Math.sin(t+i));ctx.fillRect(x,y,i%8===0?2:1,i%8===0?2:1);
       }
-      const n=w<600?110:220;
+      const n=w<600?150:280;
       for(let i=0;i<n;i++){
         const p=phase-i/n*.32;
         if(p<0||p>1)continue;
         const [x,y]=point(p);
-        const spread=Math.sin(i*2.399)*Math.sin(p*Math.PI)*7;
+        const spread=Math.sin(i*2.399)*Math.sin(p*Math.PI)*5;
         ctx.fillStyle=i%3===0?'#f58fe8':i%3===1?'#79f5ff':'#b9a4ff';
         ctx.globalAlpha=(1-i/n)*.85;
         ctx.beginPath();ctx.arc(x+spread,y+Math.cos(i*2.399)*5,i%9===0?2:1,0,Math.PI*2);ctx.fill();
       }
+      if(!reduced.matches){const [hx,hy]=point(phase);const glow=ctx.createRadialGradient(hx,hy,0,hx,hy,15);glow.addColorStop(0,'#eaffff');glow.addColorStop(.25,'#8cefffaa');glow.addColorStop(1,'transparent');ctx.globalAlpha=.9;ctx.fillStyle=glow;ctx.fillRect(hx-15,hy-15,30,30);}
       const burst=Math.max(0,1-Math.abs(phase-.5)*12);
       if(burst>0){ctx.globalAlpha=burst*.65;const g=ctx.createRadialGradient(w/2,h/2,0,w/2,h/2,110);g.addColorStop(0,'#d8ffff');g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(w/2-110,h/2-110,220,220);}
       if(phase>.83){const [x,y]=point(1);ctx.globalAlpha=(1-phase)*3;ctx.strokeStyle='#a7faff';ctx.beginPath();ctx.arc(x,y,5+(phase-.83)*140,0,Math.PI*2);ctx.stroke();}
@@ -88,7 +89,7 @@ export function LiquidityCore({assets}:{assets:Asset[]}) {
   },[assets]);
   const stocks=assets.slice(0,4);
   return <div ref={scene} className={styles.coreScene} aria-hidden="true" onPointerMove={e=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const r=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty('--tilt-x',((e.clientY-r.top)/r.height-.5)*-12+'deg');e.currentTarget.style.setProperty('--tilt-y',((e.clientX-r.left)/r.width-.5)*12+'deg');}} onPointerLeave={e=>{e.currentTarget.style.setProperty('--tilt-x','0deg');e.currentTarget.style.setProperty('--tilt-y','0deg');}} onPointerUp={e=>{e.currentTarget.style.setProperty('--tilt-x','0deg');e.currentTarget.style.setProperty('--tilt-y','0deg');}}>
-    <div className={styles.coreDepth}><div className={styles.coreHalo}/><div className={styles.coreOrb}/><div className={styles.coreRingThree}/><div className={styles.coreRing}>{chains.map((chain,i)=><span key={chain} data-orbit="chain" data-index={i} data-count={chains.length} style={{left:50+29*Math.cos(i*2*Math.PI/chains.length)+'%',top:50+26*Math.sin(i*2*Math.PI/chains.length)+'%'}}><Image src={'/home/networks/'+chain+'.svg'} alt="" width={28} height={28} unoptimized/></span>)}</div><div className={styles.stockRing}>{stocks.map((asset,i)=><span key={asset.id} data-orbit="stock" data-index={i} data-count={stocks.length} style={{left:50+41*Math.cos(i*2*Math.PI/stocks.length)+'%',top:50+42*Math.sin(i*2*Math.PI/stocks.length)+'%'}}><StockLogo asset={asset}/><small>{asset.symbol}</small></span>)}</div><canvas ref={canvas} className={styles.coreCanvas}/></div>
+    <div className={styles.coreDepth}><div className={styles.coreHalo}/><div className={styles.coreOrb}/><div className={styles.coreRingThree}/><div className={styles.coreRing}>{chains.map((chain,i)=><span key={chain} data-orbit="chain" data-index={i} data-count={chains.length} style={{left:50+29*Math.cos(i*2*Math.PI/chains.length)+'%',top:50+26*Math.sin(i*2*Math.PI/chains.length)+'%'}}><Image src={'/home/networks/'+chain+'.svg'} alt="" width={28} height={28} unoptimized/></span>)}</div><div className={styles.stockRing}>{stocks.map((asset,i)=><span key={asset.id} data-orbit="stock" data-index={i} data-count={stocks.length} style={{left:50+41*Math.cos(i*2*Math.PI/stocks.length)+'%',top:50+42*Math.sin(i*2*Math.PI/stocks.length)+'%'}}><StockLogo asset={asset}/></span>)}</div><canvas ref={canvas} className={styles.coreCanvas}/></div>
   </div>;
 }
 
