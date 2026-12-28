@@ -1,6 +1,6 @@
 # Relay provider
 
-Swap and Bridge now offer an explicit LI.FI / Relay provider selector. LI.FI remains the default. No new product route is added, no quotes are represented as a cross-provider comparison, and switching providers clears the current provider form. Switching is disabled during active execution or an unresolved Relay delivery.
+The unified Swap & Bridge page shows the existing LI.FI trading form without a provider-selector card. The owner requested that the LI.FI / Relay card be removed. Relay server endpoints and the reviewed EVM component remain available in source, but Relay is not selectable in the visible interface. There is no automatic comparison or fallback between providers.
 
 ## Configuration
 
