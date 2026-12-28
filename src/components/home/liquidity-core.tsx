@@ -5,10 +5,10 @@ import Image from 'next/image';
 import { ArrowUpRight } from 'lucide-react';
 import styles from './home.module.css';
 
-type Asset = { id: string; name: string; symbol: string; deployments: { chainId: number; contractAddress: string }[] };
+export type Asset = { id: string; name: string; symbol: string; deployments: { chainId: number; contractAddress: string }[] };
 type Price = { bid: number; ask: number; halted: boolean; at: string };
 const stockDomains: Record<string,string> = { AAPL:'apple.com', MSFT:'microsoft.com', NVDA:'nvidia.com', TSLA:'tesla.com', AMZN:'amazon.com', GOOGL:'abc.xyz', GOOG:'abc.xyz', META:'meta.com', P:'everpure.com', CRM:'salesforce.com', CIEN:'ciena.com', ON:'onsemi.com', AMD:'amd.com', NFLX:'netflix.com', COIN:'coinbase.com' };
-function StockLogo({asset}:{asset:Asset}) {
+export function StockLogo({asset}:{asset:Asset}) {
   const [failed,setFailed]=useState(false);
   const domain=stockDomains[asset.symbol.toUpperCase()];
   return domain&&!failed?<Image src={'https://www.google.com/s2/favicons?sz=128&domain='+domain} alt="" width={24} height={24} unoptimized onError={()=>setFailed(true)}/>:<b aria-hidden="true">{asset.symbol.slice(0,2)}</b>;
@@ -50,7 +50,7 @@ export function LiquidityCore({assets}:{assets:Asset[]}) {
       ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
       const t = reduced.matches ? 0 : time/1000;
       const nodes=stage.querySelectorAll<HTMLElement>('[data-orbit]');
-      nodes.forEach(node=>{const stock=node.dataset.orbit==='stock';const i=Number(node.dataset.index);const count=Number(node.dataset.count);const angle=t*(stock?-.16:.22)+i*2*Math.PI/count;const rx=stock?Math.min(w/2-30,174):Math.min(w/2-23,150);const ry=stock?174:118;node.style.transform='translate(-50%,-50%) translate('+Math.cos(angle)*rx+'px,'+Math.sin(angle)*ry+'px)';});
+      nodes.forEach(node=>{const stock=node.dataset.orbit==='stock';const i=Number(node.dataset.index);const count=Number(node.dataset.count);const angle=t*(stock?-.16:.22)+i*2*Math.PI/count;const rx=stock?Math.min(w/2-26,174):Math.min(w*.29,115);const ry=stock?176:110;node.style.transform='translate(-50%,-50%) translate('+Math.cos(angle)*rx+'px,'+Math.sin(angle)*ry+'px)';});
       const radius = Math.min(w*.42,175), cycle = Math.floor(t/2), phase = (t%2)/2;
       const a = cycle*Math.PI/3, b = a+Math.PI*2/3;
       const point = (p:number) => {
@@ -82,10 +82,10 @@ export function LiquidityCore({assets}:{assets:Asset[]}) {
     const sizeObserver=new ResizeObserver(()=>{resize();draw(0);});
     observer.observe(stage);sizeObserver.observe(el);resize();reduced.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);sync();
     return ()=>{cancelAnimationFrame(frame);observer.disconnect();sizeObserver.disconnect();reduced.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);};
-  },[]);
+  },[assets]);
   const stocks=assets.slice(0,4);
   return <div ref={scene} className={styles.coreScene} aria-hidden="true" onPointerMove={e=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const r=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty('--tilt-x',((e.clientY-r.top)/r.height-.5)*-12+'deg');e.currentTarget.style.setProperty('--tilt-y',((e.clientX-r.left)/r.width-.5)*12+'deg');}} onPointerLeave={e=>{e.currentTarget.style.setProperty('--tilt-x','0deg');e.currentTarget.style.setProperty('--tilt-y','0deg');}} onPointerUp={e=>{e.currentTarget.style.setProperty('--tilt-x','0deg');e.currentTarget.style.setProperty('--tilt-y','0deg');}}>
-    <div className={styles.coreDepth}><div className={styles.coreHalo}/><div className={styles.coreOrb}/><div className={styles.coreRingThree}/><div className={styles.coreRing}>{chains.map((chain,i)=><span key={chain} data-orbit="chain" data-index={i} data-count={chains.length}><Image src={'/home/networks/'+chain+'.svg'} alt="" width={28} height={28} unoptimized/></span>)}</div><div className={styles.stockRing}>{stocks.map((asset,i)=><span key={asset.id} data-orbit="stock" data-index={i} data-count={stocks.length}><StockLogo asset={asset}/><small>{asset.symbol}</small></span>)}</div><canvas ref={canvas} className={styles.coreCanvas}/></div>
+    <div className={styles.coreDepth}><div className={styles.coreHalo}/><div className={styles.coreOrb}/><div className={styles.coreRingThree}/><div className={styles.coreRing}>{chains.map((chain,i)=><span key={chain} data-orbit="chain" data-index={i} data-count={chains.length} style={{left:50+29*Math.cos(i*2*Math.PI/chains.length)+'%',top:50+26*Math.sin(i*2*Math.PI/chains.length)+'%'}}><Image src={'/home/networks/'+chain+'.svg'} alt="" width={28} height={28} unoptimized/></span>)}</div><div className={styles.stockRing}>{stocks.map((asset,i)=><span key={asset.id} data-orbit="stock" data-index={i} data-count={stocks.length} style={{left:50+41*Math.cos(i*2*Math.PI/stocks.length)+'%',top:50+42*Math.sin(i*2*Math.PI/stocks.length)+'%'}}><StockLogo asset={asset}/><small>{asset.symbol}</small></span>)}</div><canvas ref={canvas} className={styles.coreCanvas}/></div>
   </div>;
 }
 
