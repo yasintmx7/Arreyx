@@ -42,6 +42,8 @@ export function LiquidityCore({assets}:{assets:Asset[]}) {
       if (!w || !h) return;
       ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
       const t = reduced.matches ? 0 : time/1000;
+      const nodes=stage.querySelectorAll<HTMLElement>('[data-orbit]');
+      nodes.forEach(node=>{const stock=node.dataset.orbit==='stock';const i=Number(node.dataset.index);const count=Number(node.dataset.count);const angle=t*(stock?-.16:.22)+i*2*Math.PI/count;const rx=stock?Math.min(w/2-30,174):Math.min(w/2-23,150);const ry=stock?174:118;node.style.transform='translate(-50%,-50%) translate('+Math.cos(angle)*rx+'px,'+Math.sin(angle)*ry+'px)';});
       const radius = Math.min(w*.42,175), cycle = Math.floor(t/2), phase = (t%2)/2;
       const a = cycle*Math.PI/3, b = a+Math.PI*2/3;
       const point = (p:number) => {
@@ -76,7 +78,7 @@ export function LiquidityCore({assets}:{assets:Asset[]}) {
   },[]);
   const stocks=assets.slice(0,4);
   return <div ref={scene} className={styles.coreScene} aria-hidden="true" onPointerMove={e=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const r=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty('--tilt-x',((e.clientY-r.top)/r.height-.5)*-12+'deg');e.currentTarget.style.setProperty('--tilt-y',((e.clientX-r.left)/r.width-.5)*12+'deg');}} onPointerLeave={e=>{e.currentTarget.style.setProperty('--tilt-x','0deg');e.currentTarget.style.setProperty('--tilt-y','0deg');}} onPointerUp={e=>{e.currentTarget.style.setProperty('--tilt-x','0deg');e.currentTarget.style.setProperty('--tilt-y','0deg');}}>
-    <div className={styles.coreDepth}><div className={styles.coreHalo}/><div className={styles.coreOrb}/><div className={styles.coreRingThree}/><div className={styles.coreRing}>{chains.map((chain,i)=><span key={chain} style={{'--orbit-delay':(-i*4)+'s'} as React.CSSProperties}><Image src={'/home/networks/'+chain+'.svg'} alt="" width={28} height={28} unoptimized/></span>)}</div><div className={styles.stockRing}>{stocks.map((asset,i)=><span key={asset.id} style={{'--orbit-delay':(-i*8)+'s'} as React.CSSProperties}>{asset.symbol}</span>)}</div><canvas ref={canvas} className={styles.coreCanvas}/></div>
+    <div className={styles.coreDepth}><div className={styles.coreHalo}/><div className={styles.coreOrb}/><div className={styles.coreRingThree}/><div className={styles.coreRing}>{chains.map((chain,i)=><span key={chain} data-orbit="chain" data-index={i} data-count={chains.length}><Image src={'/home/networks/'+chain+'.svg'} alt="" width={28} height={28} unoptimized/></span>)}</div><div className={styles.stockRing}>{stocks.map((asset,i)=><span key={asset.id} data-orbit="stock" data-index={i} data-count={stocks.length}>{asset.symbol}</span>)}</div><canvas ref={canvas} className={styles.coreCanvas}/></div>
   </div>;
 }
 
