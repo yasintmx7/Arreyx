@@ -21,7 +21,7 @@ export function DocsArticle({ page, children }: { page: DocsPage; children?: Rea
         {section.paragraphs?.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
         {section.steps && <ol className="docs-steps">{section.steps.map(step => <li key={step}>{step}</li>)}</ol>}
         {section.bullets && <ul>{section.bullets.map(bullet => <li key={bullet}>{bullet}</li>)}</ul>}
-        {section.table && <div className="docs-table-wrap"><table><thead><tr>{section.table.headers.map(header => <th key={header} scope="col">{header}</th>)}</tr></thead><tbody>{section.table.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, columnIndex) => <td key={columnIndex}>{cell}</td>)}</tr>)}</tbody></table></div>}
+        {section.table && <div className="docs-table-wrap"><table><thead><tr>{section.table.headers.map(header => <th key={header} scope="col">{header}</th>)}</tr></thead><tbody>{section.table.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, columnIndex) => <td key={columnIndex} data-label={section.table?.headers[columnIndex]}>{cell}</td>)}</tr>)}</tbody></table></div>}
         {section.note && <aside className="docs-callout" role="note"><Info size={18} /><p>{section.note}</p></aside>}
         {section.cards && <div className="docs-cards">{section.cards.map(card => <Link key={card.href} href={card.href} {...(card.href.startsWith('https://') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}><strong>{card.title}<ArrowRight size={16} /></strong><span>{card.description}</span></Link>)}</div>}
       </section>)}

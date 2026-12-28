@@ -7,7 +7,10 @@ export function stockLocation(req: ApiRequest, chainId: StockChainId = 8453) {
   const raw = process.env.VERCEL === '1' ? req.headers['x-vercel-ip-country'] : undefined;
   const country = typeof raw === 'string' && /^[A-Z]{2}$/.test(raw) ? raw : null;
   const restricted = country && (chainId === 4663 ? ['US', 'CA', 'GB', 'CH'] : ['US']).includes(country);
-  return { country, locationAllowed: country !== null && !restricted, message: restricted ? 'The issuer restricts stock-token trading in this location.' : !country ? 'Location verification is unavailable. Trading cannot be enabled.' : 'Location check passed. You must also meet the issuer’s eligibility terms; location alone does not establish eligibility.' };
+  const allowed = (process.env.DIRECT_STOCKS_ALLOWED_COUNTRIES ?? '').split(',').map(c => c.trim().toUpperCase()).filter(Boolean);
+  const enabled = process.env.DIRECT_STOCK_TRADING_ENABLED === 'true';
+  const locationAllowed = !!country && !restricted && enabled && allowed.includes(country);
+  return { country, locationAllowed, message: restricted ? 'The issuer restricts stock-token trading in this location.' : !country ? 'Location verification is unavailable. Trading cannot be enabled.' : !enabled || !allowed.includes(country) ? 'Direct stock trading is unavailable for this deployment or location.' : 'Location check passed. You must also meet the issuer’s eligibility terms; location alone does not establish eligibility.' };
 }
 export default async function handler(req: ApiRequest, res: ServerResponse) {
   try {

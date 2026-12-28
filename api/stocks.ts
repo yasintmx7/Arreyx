@@ -3,14 +3,14 @@ import { ApiError, boundary, fail, send, type ApiRequest } from '../src/lib/serv
 import { requireStocksApproval, stockRegistry, stockPrice } from '../src/lib/stock-registry-server.js';
 export default async function handler(req: ApiRequest, res: ServerResponse) { try {
     boundary(req);
-    requireStocksApproval();
     if (req.method !== 'GET')
         throw new ApiError(405, 'Method not allowed.');
     const query = new URL(req.url ?? '/', 'http://localhost').searchParams;
     const resource = query.get('resource') ?? 'assets';
+    if (!['assets', 'price'].includes(resource)) requireStocksApproval();
     const assets = await stockRegistry();
     if (resource === 'assets') {
-        send(res, 200, { assets: assets.map(asset => ({ id: asset.id, name: asset.tokenName, symbol: asset.tokenSymbol, deployments: asset.deployments })) });
+        send(res, 200, { executionEnabled: Boolean(process.env.LIFI_API_KEY), assets: assets.map(asset => ({ id: asset.id, name: asset.tokenName, symbol: asset.tokenSymbol, deployments: asset.deployments })) });
         return;
     }
     if (resource !== 'price')

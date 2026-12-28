@@ -111,7 +111,7 @@
 .featureGrid { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 16px; }
 .featureCard { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; min-width: 0; padding: 24px; border: 1px solid var(--hp-line); border-radius: 18px; background: var(--hp-surface); transition: transform .22s ease,border-color .22s ease; }
 .featureCard:is(:hover,:focus-visible) { transform: translateY(-4px); border-color: #645b91; }
-.feature_swap, .feature_liquidity { grid-column: span 5; }.feature_bridge, .feature_orders { grid-column: span 4; }.feature_pools, .feature_portfolio { grid-column: span 3; }
+.feature_swap, .feature_liquidity, .feature_orders, .feature_portfolio { grid-column: span 6; }
 .featureTop { display: flex; align-items: center; justify-content: space-between; color: var(--hp-accent); }
 .featureTop > svg:last-child { color: var(--hp-muted); transition: transform .2s; }
 .featureCard:is(:hover,:focus-visible) .featureTop > svg:last-child { transform: translate(2px,-2px); }
@@ -272,3 +272,32 @@
   .heroCopy > *, .heroVisual, .landing[data-enhanced="true"] [data-reveal] { opacity: 1; transform: none; }.routeFlow,.routeFlowSecondary { stroke-dasharray: none; opacity: .5; }.routeStep::after { display: none; }.stepsLine > span { transform: none; }
   .marquee { mask-image: none; }.marqueeTrack { width: 100%; }.marqueeGroup { justify-content: center; flex-wrap: wrap; gap: 22px 28px; width: 100%; padding: 0 20px; }.marqueeGroup[aria-hidden="true"] { display: none; }.networkItem { font-size: 12px; }
 }
+
+@media (max-width: 767px) {
+  .landing { overflow-x: clip; }
+  .container,.navInner { width: calc(100% - 32px); }
+  .navbar { height: 56px; }
+  .navCta,.menuTrigger,.primaryButton,.mobileMenu button,.mobileMenu nav a { min-height: 44px; }
+  .menuTrigger { min-width: 44px; }
+  .navCta { font-size: 12px; }
+  .hero { min-height: 0; padding-block: 40px; gap: 24px; }
+  .hero h1 { font-size: 36px; }
+  .heroDescription { font-size: 15px; margin-top: 16px; }
+  .heroActions { margin-top: 20px; }
+  .heroActions .secondaryButton { display: none; }
+  .heroNote,.eyebrow,.visualCaption,.routeCardTop,.routeDisclaimer,.routeStepNumber,.routeStep strong,.routeStep small { font-size: 12px; }
+  .heroVisual { min-height: 0; height: auto; margin: 0 auto; padding: 0; }
+  .heroVisual::before,.heroVisual::after,.heroRoutes,.floatingNode { display: none; }
+  .routeCard { width: 100%; padding: 14px; }
+  .routeEndpoints { padding-block: 12px; grid-template-columns: minmax(0,1fr) 43px minmax(0,1fr); }
+  .routeSteps { gap: 5px; }
+  .routeStep { min-height: 44px; padding: 7px 9px; gap: 8px; }
+  .routeStep small { margin-top: 2px; color: #b5c1d5; }
+  .routeDisclaimer { margin-top: 8px; }
+  .section { padding-top: 40px; scroll-margin-top: 64px; }
+  .featureCard { padding: 14px; min-width: 0; }
+  .finalCta { margin-block: 40px; padding: 24px 14px; }
+  .landing input,.landing select { font-size: 16px; }
+  .landing { --hp-body: #b9c4d6; }
+}
+@media (max-width: 320px) { .hero h1 { font-size: 32px; } }

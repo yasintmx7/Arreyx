@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/' },
   manifest: '/manifest.webmanifest',
   category: 'finance',
-  icons: { icon: '/favicon.svg' },
+  icons: { icon: '/favicon.svg?v=purple' },
   openGraph: { title: 'ArreyX — Trade and manage onchain assets', description: 'A focused, self-custodial interface for live on-chain markets.', url: '/', siteName: 'ArreyX', type: 'website' },
   twitter: { card: 'summary', title: 'ArreyX — Trade and manage onchain assets', description: 'A focused, self-custodial interface for live on-chain markets.' },
 };

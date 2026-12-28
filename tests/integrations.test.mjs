@@ -13,7 +13,7 @@ function declaration(file, name) { const source = ts.createSourceFile(file, fs.r
 function evaluate(code, name, context) { const js = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText; return vm.runInNewContext(`${js}\n${name}`, { exports: {}, ...context }); }
 const results = [];
 async function test(name, fn) { await fn(); results.push({ name, passed: true }); }
-async function response(handler, url, method = 'GET', body) { let raw = ''; const res = { statusCode: 200, setHeader() { }, end(value) { raw = value; } }; const req = { url, method, body, headers: { host: 'localhost' }, socket: { remoteAddress: 'test' } }; await handler(req, res); return { status: res.statusCode, body: JSON.parse(raw) }; }
+async function response(handler, url, method = 'GET', body) { let raw = ''; const res = { statusCode: 200, setHeader() { }, end(value) { raw = value; } }; const req = { url, method, body, headers: { host: 'localhost', 'x-vercel-ip-country': 'XX' }, socket: { remoteAddress: 'test' } }; await handler(req, res); return { status: res.statusCode, body: JSON.parse(raw) }; }
 (async () => {
     await test('Production API modules load with native Node ESM resolution', async () => {
         const directory = fs.mkdtempSync(path.join(tmpdir(), 'arreyx-api-runtime-'));
@@ -21,13 +21,13 @@ async function response(handler, url, method = 'GET', body) { let raw = ''; cons
             const packageConfig = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8'));
             assert.equal(packageConfig.type, 'module', 'Vercel emits ESM: the deployed package must declare module type');
             fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ type: packageConfig.type }));
-            for (const file of ['src/lib/server-upstream.ts', 'src/lib/stock-registry-server.ts', 'src/lib/base-stock-types.ts', 'src/lib/base-stock-router.ts', 'src/lib/base-stock-data.ts', 'src/lib/base-stock-quote.ts', 'src/lib/stock-networks.ts', 'api/base-stocks.ts', 'api/earn.ts', 'api/stocks.ts', 'api/lifi/[...path].ts']) {
+            for (const file of ['src/lib/server-upstream.ts', 'src/lib/stock-registry-server.ts', 'src/lib/relay-types.ts', 'src/lib/relay-server.ts', 'src/lib/relay-validation.ts', 'api/relay/[...path].ts', 'api/earn.ts', 'api/stocks.ts', 'api/lifi/[...path].ts']) {
                 const destination = path.join(directory, file.replace(/\.ts$/, '.js'));
                 fs.mkdirSync(path.dirname(destination), { recursive: true });
                 const output = ts.transpileModule(fs.readFileSync(path.join(repo, file), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-                fs.writeFileSync(destination, output.replace(/from (['"])(viem(?:\/chains)?)\1/g, (_, quote, name) => `from ${quote}${import.meta.resolve(name)}${quote}`));
+                fs.writeFileSync(destination, output.replace(/from (['"])(viem|@relay-protocol\/settlement-sdk\/dist\/order\/index.js)\1/g, (_, quote, name) => `from ${quote}${import.meta.resolve(name)}${quote}`));
             }
-            for (const file of ['api/earn.js', 'api/stocks.js', 'api/lifi/[...path].js', 'api/base-stocks.js']) {
+            for (const file of ['api/earn.js', 'api/stocks.js', 'api/lifi/[...path].js', 'api/relay/[...path].js']) {
                 const loaded = await import(pathToFileURL(path.join(directory, file)).href);
                 assert.equal(typeof loaded.default, 'function');
             }
@@ -44,7 +44,7 @@ async function response(handler, url, method = 'GET', body) { let raw = ''; cons
         assert.ok(result.some(item => item.id === id)); assert.ok(!result.some(item => item.id === 9999999 || item.id === 5042002)); });
     await test('Official V3 factory matching rejects unrelated pools and unsupported deposit chains', async () => { let result = b; let reads = 0; const factory = fromRepo('@uniswap/sdk-core').V3_CORE_FACTORY_ADDRESSES; const verify = evaluate(declaration('src/lib/verify-v3-pool.ts', 'verifyV3Pool'), 'verifyV3Pool', { isAddress: viem.isAddress, getAddress: viem.getAddress, base: {}, mainnet: {}, createPublicClient: () => ({ readContract: async () => { reads++; return result; } }), http: () => ({}), rpcUrlFor: () => undefined, V3_CORE_FACTORY_ADDRESSES: factory, abi: [] }); assert.equal(await verify(1, b, a, b, 3000), true); result = a; assert.equal(await verify(1, b, a, b, 3000), false); const before = reads; assert.equal(await verify(5042, b, a, b, 3000), false); assert.equal(reads, before); });
     const originalFetch = global.fetch;
-    const oldFlag = process.env.NEXT_PUBLIC_ENABLE_STOCKS, oldApproval = process.env.LIFI_RWA_APPROVED, oldKey = process.env.LIFI_API_KEY;
+    const oldFlag = process.env.NEXT_PUBLIC_ENABLE_STOCKS, oldApproval = process.env.LIFI_RWA_APPROVED, oldKey = process.env.LIFI_API_KEY, oldCountries = process.env.STOCKS_ALLOWED_COUNTRIES;
     try {
         let calls = 0;
         global.fetch = async () => { calls++; throw Error('Unexpected upstream call'); };
@@ -52,12 +52,43 @@ async function response(handler, url, method = 'GET', body) { let raw = ''; cons
         delete process.env.LIFI_RWA_APPROVED;
         delete process.env.LIFI_API_KEY;
         const stocks = fromRepo(path.join(repo, 'api/stocks.ts')).default, earn = fromRepo(path.join(repo, 'api/earn.ts')).default, proxy = fromRepo(path.join(repo, 'api/lifi/[...path].ts')).default;
-        await test('Stocks data and quote APIs are off and make zero upstream calls by default', async () => { assert.equal((await response(stocks, '/api/stocks')).status, 404); assert.equal((await response(proxy, '/api/lifi/quote')).status, 404); assert.equal(calls, 0); });
+        await test('Stock execution requires a configured provider key', async () => { assert.equal((await response(stocks, '/api/stocks?resource=trade')).status, 503); assert.equal((await response(proxy, '/api/lifi/quote')).status, 503); assert.equal(calls, 0); });
         await test('Earn missing private key returns an honest unavailable state', async () => { const r = await response(earn, '/api/earn?chainId=1'); assert.equal(r.status, 503); assert.match(r.body.message, /not configured/); assert.equal(calls, 0); });
         process.env.NEXT_PUBLIC_ENABLE_STOCKS = 'true';
         process.env.LIFI_RWA_APPROVED = 'true';
         process.env.LIFI_API_KEY = 'isolated-test-fixture';
+        process.env.STOCKS_ALLOWED_COUNTRIES = 'XX';
         const stockAddress = '0x0000000000000000000000000000000000000003';
+        await test('Private LI.FI proxy rejects unsupported operations and methods before contacting providers', async () => {
+            const before = calls;
+            assert.equal((await response(proxy, '/api/lifi/quote/contractCalls', 'POST', {})).status, 404);
+            assert.equal((await response(proxy, '/api/lifi/relayer/relay', 'POST', {})).status, 404);
+            assert.equal((await response(proxy, '/api/lifi/chains', 'POST', {})).status, 405);
+            assert.equal((await response(proxy, '/api/lifi/advanced/stepTransaction', 'POST', { type: 'lifi', includedSteps: [{ type: 'custom' }] })).status, 400);
+            assert.equal(calls, before);
+        });
+        await test('Stock transaction preparation enforces regional restrictions', async () => {
+            const before = calls;
+            process.env.STOCKS_ALLOWED_COUNTRIES = '';
+            try { assert.equal((await response(proxy, '/api/lifi/advanced/stepTransaction', 'POST', { type: 'lifi', includedSteps: [{ type: 'swap' }] })).status, 403); }
+            finally { process.env.STOCKS_ALLOWED_COUNTRIES = 'XX'; }
+            assert.equal(calls, before);
+        });
+        await test('JSON bodies reject null, arrays and oversized payloads consistently', async () => {
+            const { jsonBody } = fromRepo(path.join(repo, 'src/lib/server-upstream.ts'));
+            for (const body of ['null', '[]', null, [], 'x']) await assert.rejects(jsonBody({ body }), e => e.status === 400);
+            for (const body of ['x'.repeat(40001), { value: 'x'.repeat(40001) }]) await assert.rejects(jsonBody({ body }), e => e.status === 413);
+        });
+        await test('Provider failures redact credentials and refuse redirects', async () => {
+            const { upstream } = fromRepo(path.join(repo, 'src/lib/server-upstream.ts'));
+            const saved = global.fetch;
+            global.fetch = async (_url, options) => {
+                assert.equal(options.redirect, 'error');
+                return { ok: false, status: 403, text: async () => JSON.stringify({ message: 'Invalid secret-fixture' }) };
+            };
+            try { await assert.rejects(upstream('https://example.test', { headers: { 'x-api-key': 'secret-fixture' } }), e => e.status === 403 && !e.message.includes('secret-fixture')); }
+            finally { global.fetch = saved; }
+        });
         global.fetch = async (url) => { calls++; const body = String(url).includes('/assets') ? { assets: [{ id: 'fixture-id', tokenSymbol: 'TEST', tokenName: 'Test token fixture', status: 'ASSET_STATUS_ACTIVE', currentMultiplier: '2', deployments: [{ chainId: 4663, contractAddress: stockAddress }] }] } : { quotes: [{ bid: '10', ask: '12', isTradingHalt: false, generatedAt: '2026-12-27T00:00:00Z', deployments: [{ chainId: 4663, contractAddress: stockAddress }] }] }; return { ok: true, status: 200, text: async () => JSON.stringify(body) }; };
         await test('Stock prices match verified chain/address identity and apply issuer multiplier', async () => { const r = await response(stocks, `/api/stocks?resource=price&id=fixture-id&chainId=4663&address=${stockAddress}`); assert.equal(r.status, 200); assert.equal(r.body.bid, 20); assert.equal(r.body.ask, 24); const wrong = await response(stocks, `/api/stocks?resource=price&id=fixture-id&chainId=1&address=${stockAddress}`); assert.equal(wrong.status, 400); });
         await test('Stocks quote boundary rejects placeholder wallets and unknown token contracts', async () => { const empty = await response(proxy, '/api/lifi/quote?fromAddress=0x0000000000000000000000000000000000000000'); assert.equal(empty.status, 400); const bad = await response(proxy, `/api/lifi/quote?fromAddress=${a}&toAddress=${a}&fromChain=1&toChain=4663&fromToken=${b}&toToken=${b}&fromAmount=1`); assert.equal(bad.status, 400); });
@@ -100,7 +131,7 @@ async function response(handler, url, method = 'GET', body) { let raw = ''; cons
     }
     finally {
         global.fetch = originalFetch;
-        for (const [key, value] of Object.entries({ NEXT_PUBLIC_ENABLE_STOCKS: oldFlag, LIFI_RWA_APPROVED: oldApproval, LIFI_API_KEY: oldKey }))
+        for (const [key, value] of Object.entries({ NEXT_PUBLIC_ENABLE_STOCKS: oldFlag, LIFI_RWA_APPROVED: oldApproval, LIFI_API_KEY: oldKey, STOCKS_ALLOWED_COUNTRIES: oldCountries }))
             if (value === undefined)
                 delete process.env[key];
             else
