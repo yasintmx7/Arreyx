@@ -1,2 +1,2 @@
-// Keep off until the owner confirms LI.FI approval, then rebuild explicitly.
-export const stocksEnabled = process.env.NEXT_PUBLIC_ENABLE_STOCKS === 'true';
+// Browsing is public. Execution is separately gated on the server.
+export const stocksEnabled = true;

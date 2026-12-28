@@ -52,7 +52,7 @@ async function response(handler, url, method = 'GET', body) { let raw = ''; cons
         delete process.env.LIFI_RWA_APPROVED;
         delete process.env.LIFI_API_KEY;
         const stocks = fromRepo(path.join(repo, 'api/stocks.ts')).default, earn = fromRepo(path.join(repo, 'api/earn.ts')).default, proxy = fromRepo(path.join(repo, 'api/lifi/[...path].ts')).default;
-        await test('Stocks data and quote APIs are off and make zero upstream calls by default', async () => { assert.equal((await response(stocks, '/api/stocks')).status, 404); assert.equal((await response(proxy, '/api/lifi/quote')).status, 404); assert.equal(calls, 0); });
+        await test('Stock execution remains gated without provider approval', async () => { assert.equal((await response(stocks, '/api/stocks?resource=trade')).status, 404); assert.equal((await response(proxy, '/api/lifi/quote')).status, 404); assert.equal(calls, 0); });
         await test('Earn missing private key returns an honest unavailable state', async () => { const r = await response(earn, '/api/earn?chainId=1'); assert.equal(r.status, 503); assert.match(r.body.message, /not configured/); assert.equal(calls, 0); });
         process.env.NEXT_PUBLIC_ENABLE_STOCKS = 'true';
         process.env.LIFI_RWA_APPROVED = 'true';
