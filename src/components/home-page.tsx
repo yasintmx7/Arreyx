@@ -7,6 +7,7 @@ import localFont from 'next/font/local';
 import { useEffect, useRef, useState } from 'react';
 import { Activity, ArrowRight, ArrowUpRight, Check, ChevronDown, Droplets, Eye, GitBranch, ListFilter, Menu, PieChart, ShieldCheck, Wallet, X } from 'lucide-react';
 import styles from './home/home.module.css';
+import { LiquidityCore, CoreStocks, useCoreStocks } from './home/liquidity-core';
 import { useHomeMotion } from './home/use-home-motion';
 
 const displayFont = localFont({ src: '../../public/home/fonts/space-grotesk-latin.woff2', weight: '400 700', variable: '--home-display', display: 'swap' });
@@ -54,7 +55,10 @@ function NetworkBackground() {
   </svg></div>;
 }
 
-function RouteCard() {
+function RouteCard({ stock }: { stock?: string }) {
+  const [phase, setPhase] = useState(0);
+  useEffect(() => { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; const timer = setInterval(() => { if (!document.hidden) setPhase(p => (p + 1) % 6); }, 3000); return () => clearInterval(timer); }, []);
+  const stockExample = Boolean(stock && phase >= 3);
   return <div className={styles.heroVisual} data-motion>
     <svg className={styles.heroRoutes} viewBox="0 0 620 540" fill="none" aria-hidden="true">
       <path className={styles.routeTrack} d="M-20 90H140Q170 90 170 120V156Q170 186 200 186H590" />
@@ -66,20 +70,20 @@ function RouteCard() {
     </svg>
     <span className={`${styles.floatingNode} ${styles.floatingNodeOne}`} aria-hidden="true"><NetworkLogo file="base" name="" size={25} /></span>
     <span className={`${styles.floatingNode} ${styles.floatingNodeTwo}`} aria-hidden="true"><NetworkLogo file="optimism" name="" size={24} /></span>
-    <article className={styles.routeCard} aria-label="Example Ethereum to Arbitrum route, shown for illustration">
+    <article className={styles.routeCard} aria-label="Illustrative route preview">
       <div className={styles.routeCardTop}><span><GitBranch size={14} /> ROUTE PREVIEW</span><span className={styles.exampleTag}>Example</span></div>
       <div className={styles.routeEndpoints}>
         <svg className={styles.endpointRoute} viewBox="0 0 320 150" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M58 51 C110 12 210 12 262 51" /><g className={styles.routeParticle}><circle r="10" fill="#a397ff" opacity=".12" /><circle r="6" fill="#a397ff" opacity=".22" /><circle r="2.8" fill="#e7e2ff" /></g></svg>
         <div><span className={styles.networkEmblem}><NetworkLogo file="ethereum" name="" size={30} /></span><small>FROM</small><strong>Ethereum</strong></div>
         <div className={styles.endpointConnector} aria-hidden="true"><span /><ArrowRight size={17} /><span /></div>
-        <div><span className={`${styles.networkEmblem} ${styles.destinationEmblem}`}><NetworkLogo file="arbitrum" name="" size={30} /></span><small>TO</small><strong>Arbitrum</strong></div>
+        <div><span className={`${styles.networkEmblem} ${styles.destinationEmblem}`}>{stockExample ? <span>↗</span> : <NetworkLogo file="arbitrum" name="" size={30} />}</span><small>TO</small><strong>{stockExample ? stock : 'Arbitrum'}</strong></div>
       </div>
-      <div className={styles.routeSteps}>
+      <div className={styles.routeSteps} data-phase={phase % 3}>
         <div className={styles.routeStep}><span className={styles.routeStepNumber}>01</span><div><strong>Compare routes</strong><small>See the available paths</small></div><GitBranch size={16} /></div>
         <div className={styles.routeStep}><span className={styles.routeStepNumber}>02</span><div><strong>Review the details</strong><small>Output, fees, and approvals</small></div><Eye size={16} /></div>
         <div className={styles.routeStep}><span className={styles.routeStepNumber}>03</span><div><strong>Confirm in your wallet</strong><small>You decide what gets signed</small></div><Wallet size={16} /></div>
       </div>
-      <p className={styles.routeDisclaimer}>Illustration only. This is not a live quote.</p>
+      <p className={styles.routeDisclaimer}>Example, not a live quote</p>
     </article>
     <div className={styles.visualCaption}><span /><span>Different networks. One clear route.</span></div>
   </div>;
@@ -96,6 +100,7 @@ function FeatureVisual({ kind }: { kind: string }) {
 }
 
 export function HomePage() {
+  const { assets, status } = useCoreStocks();
   const root = useRef<HTMLDivElement>(null);
   const marketSection = useRef<HTMLElement>(null);
   const menu = useRef<HTMLDialogElement>(null);
@@ -132,20 +137,21 @@ export function HomePage() {
     <a className={styles.skipLink} href="#home-content">Skip to content</a>
     <header className={`${styles.navbar} ${scrolled ? styles.navbarScrolled : ''}`}><div className={styles.navInner}>
       <Brand />
-      <nav className={styles.desktopNav} aria-label="Homepage navigation"><a href="#features">Explore</a><a href="#market">Markets</a><a href="#how-it-works">How it works</a><Link prefetch={false} href="/docs">Docs</Link></nav>
+      <nav className={styles.desktopNav} aria-label="Homepage navigation"><a href="#features">Explore</a><a href="#market">Markets</a><a href="#stocks">Stocks</a><a href="#how-it-works">How it works</a><Link prefetch={false} href="/docs">Docs</Link></nav>
       <div className={styles.navActions}><Link prefetch={false} className={styles.navCta} href="/swap">Open app <ArrowUpRight size={16} /></Link><button ref={menuTrigger} className={styles.menuTrigger} aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="home-mobile-menu" onClick={openMenu}><Menu size={21} /></button></div>
     </div></header>
 
     <dialog id="home-mobile-menu" ref={menu} className={styles.mobileMenu} aria-label="Homepage navigation" onClose={() => { setMenuOpen(false); menuTrigger.current?.focus(); }}>
       <div className={styles.mobileMenuTop}><span>Explore ArreyX</span><button onClick={closeMenu} aria-label="Close navigation"><X size={21} /></button></div>
-      <nav><a href="#features" onClick={closeMenu}>Explore the app <ArrowUpRight size={17} /></a><a href="#market" onClick={closeMenu}>Live markets <ArrowUpRight size={17} /></a><a href="#how-it-works" onClick={closeMenu}>How it works <ArrowUpRight size={17} /></a><Link prefetch={false} href="/docs" onClick={closeMenu}>Documentation <ArrowUpRight size={17} /></Link><Link prefetch={false} href="/swap" onClick={closeMenu}>Open app <ArrowRight size={17} /></Link></nav>
+      <nav><a href="#features" onClick={closeMenu}>Explore the app <ArrowUpRight size={17} /></a><a href="#stocks" onClick={closeMenu}>Stocks <ArrowUpRight size={17} /></a><a href="#market" onClick={closeMenu}>Live markets <ArrowUpRight size={17} /></a><a href="#how-it-works" onClick={closeMenu}>How it works <ArrowUpRight size={17} /></a><Link prefetch={false} href="/docs" onClick={closeMenu}>Documentation <ArrowUpRight size={17} /></Link><Link prefetch={false} href="/swap" onClick={closeMenu}>Open app <ArrowRight size={17} /></Link></nav>
     </dialog>
 
     <main id="home-content" className={styles.main}>
       <section className={`${styles.container} ${styles.hero}`} aria-labelledby="home-title" data-parallax-region>
         <NetworkBackground />
-        <div className={styles.heroCopy} data-motion><p className={styles.eyebrow}><span /> ONCHAIN, ON YOUR TERMS</p><h1 id="home-title" aria-label="Find your flow. Keep control."><span className={styles.headlineLine} aria-hidden="true">{['Find', 'your', 'flow.'].map((word, index) => <span className={styles.headlineWord} key={word} style={{ animationDelay: index * 90 + 'ms' }}>{word}{index < 2 ? '\u00a0' : ''}</span>)}</span><span className={`${styles.headlineLine} ${styles.headlineAccent}`} aria-hidden="true">{['Keep', 'control.'].map((word, index) => <span className={styles.headlineWord} key={word} style={{ animationDelay: (index + 3) * 90 + 'ms' }}>{word}{index === 0 ? '\u00a0' : ''}</span>)}</span></h1><p className={styles.heroDescription}>Swap, bridge, and manage liquidity across networks. One clear interface, with every transaction approved in your wallet.</p><div className={styles.heroActions}><Link prefetch={false} className={styles.primaryButton} href="/swap">Open ArreyX <ArrowUpRight size={18} /></Link><a className={styles.secondaryButton} href="#features">Explore the app <ArrowRight size={17} /></a></div><p className={styles.heroNote}><ShieldCheck size={16} /> Your wallet. Your assets. Your decision.</p></div>
-        <RouteCard />
+        <LiquidityCore assets={assets} />
+        <div className={styles.heroCopy} data-motion><p className={styles.eyebrow}><span /> ONCHAIN, ON YOUR TERMS</p><h1 id="home-title" aria-label="Find your flow. Keep control."><span className={styles.headlineLine} aria-hidden="true">{['Find', 'your', 'flow.'].map((word, index) => <span className={styles.headlineWord} key={word} style={{ animationDelay: index * 90 + 'ms' }}>{word}{index < 2 ? '\u00a0' : ''}</span>)}</span><span className={`${styles.headlineLine} ${styles.headlineAccent}`} aria-hidden="true">{['Keep', 'control.'].map((word, index) => <span className={styles.headlineWord} key={word} style={{ animationDelay: (index + 3) * 90 + 'ms' }}>{word}{index === 0 ? '\u00a0' : ''}</span>)}</span></h1><p className={styles.heroDescription}>Trade crypto and tokenized stocks, bridge, and manage liquidity across supported networks. One clear interface, with every transaction approved in your wallet.</p><div className={styles.heroActions}><Link prefetch={false} className={styles.primaryButton} href="/swap">Open ArreyX <ArrowUpRight size={18} /></Link><a className={styles.secondaryButton} href="#features">Explore the app <ArrowRight size={17} /></a></div><p className={styles.heroNote}><ShieldCheck size={16} /> Your wallet. Your assets. Your decision.</p></div>
+        <RouteCard stock={assets[0]?.symbol} />
       </section>
 
       <section id="networks" className={styles.networkSection} aria-label="Supported networks" data-motion><div className={`${styles.container} ${styles.networkHeading}`}><p>Across the networks you use</p><Link prefetch={false} href="/docs/networks">Explore coverage <ArrowUpRight size={14} /></Link></div><div className={styles.marquee}><div className={styles.marqueeTrack}>{[0, 1].map(copy => <div className={styles.marqueeGroup} key={copy} aria-hidden={copy === 1 ? true : undefined}>{networks.map(network => <span className={styles.networkItem} key={network.name}><NetworkLogo file={network.file} name="" size={25} /><span>{network.name}</span></span>)}</div>)}</div></div></section>
@@ -154,6 +160,8 @@ export function HomePage() {
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>01 / LIVE MARKETS</p><h2 id="market-title">A pulse on liquidity.</h2><p>Real price and volume. A clearer view of the market.</p></div><Link prefetch={false} className={styles.textLink} href="/swap">Open trading <ArrowUpRight size={17} /></Link></div>
         <div className={styles.marketPanel}>{chartVisible ? <MarketChart /> : <ChartPlaceholder />}</div>
       </section>
+
+      <section id="stocks" className={`${styles.container} ${styles.section}`} aria-labelledby="stocks-title" data-reveal><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>TOKENIZED MARKETS</p><h2 id="stocks-title">Stocks, onchain.</h2><p>Explore verified issuer deployments.</p></div><Link href="/stocks" className={styles.textLink}>Explore stocks <ArrowUpRight size={17}/></Link></div><CoreStocks assets={assets} status={status}/></section>
 
       <section id="features" className={`${styles.container} ${styles.section}`} aria-labelledby="features-title" data-reveal>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>02 / YOUR ONCHAIN TOOLKIT</p><h2 id="features-title">One interface.<br />Room for your next move.</h2></div><p className={styles.headingAside}>From a simple swap to a new liquidity position. Find the right tool, then make the call.</p></div>
