@@ -1,4 +1,6 @@
 'use client';
+import Link from 'next/link';
+import { StockLogo } from './home/liquidity-core';
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { stocksEnabled } from '@/lib/feature-flags';
@@ -8,7 +10,7 @@ import { ToolShell } from './tool-shell';
 import { Skeleton } from './app-motion';
 import { StockProviderQuotes } from './stock-provider-quotes';
 const FundedDestination = dynamic(() => import('./funded-destination'), { ssr: false, loading: () => <Skeleton label="Loading eligible route interface"/> });
-type Stock = {
+export type Stock = {
     id: string;
     name: string;
     symbol: string;
@@ -23,7 +25,7 @@ type Price = {
     halted: boolean;
     at: string;
 };
-function StockDetail({ asset, chainId, address, account, executionEnabled }: {
+export function StockDetail({ asset, chainId, address, account, executionEnabled }: {
     asset: Stock;
     chainId: number;
     address: string;
@@ -59,8 +61,10 @@ function StockDetail({ asset, chainId, address, account, executionEnabled }: {
  <p>Fund from supported EVM networks. Bridging a stock token is available only when LI.FI returns an executable route. Eligibility messages come from LI.FI and the issuer; restrictions cannot be bypassed.</p>{!executionEnabled ? <p role="status">LI.FI trading is unavailable until its API key is configured.</p> : !account ? <p>Connect your real EVM wallet to check eligibility and request routes.</p> : price?.halted ? <p>Execution is unavailable while trading is halted.</p> : <FundedDestination key={`${side}:${account}`} chainId={chainId} address={address} recipient={account} sell={side === 'sell'} privateApi/>}
  </section>;
 }
+export function stockTradeHref(asset: Stock, chainId: number, address: string) { return '/swap?'+new URLSearchParams({stock:asset.id,chainId:String(chainId),address}).toString(); }
 function EnabledStocks() {
     const [executionEnabled, setExecutionEnabled] = useState(false);
+    const [limit,setLimit]=useState(30);
     const wallet = useEvmWallet();
     const catalog = useChainCatalog();
     const [assets, setAssets] = useState<Stock[]>([]);
@@ -77,6 +81,6 @@ function EnabledStocks() {
         { setAssets(body.assets); setExecutionEnabled(body.executionEnabled === true); } }).catch(reason => { if (!controller.signal.aborted)
         setError(reason instanceof Error ? reason.message : 'Verified stock tokens are unavailable.'); }); return () => controller.abort(); }, []);
     const rows = assets.flatMap(asset => asset.deployments.filter(d => catalog.chains.some(c => c.id === d.chainId && c.chainType === 'EVM' && c.mainnet !== false)).map(deployment => ({ asset, ...deployment }))).filter(item => `${item.asset.name} ${item.asset.symbol} ${item.contractAddress}`.toLowerCase().includes(query.toLowerCase()));
-    return <ToolShell active="stocks" title="Stock tokens" subtitle="Tokenized market exposure. These are tokens, not actual shares, and do not grant shareholder rights." account={wallet.account} onConnect={() => { wallet.connect(); }} wide><div className="tool-alert">Availability depends on issuer terms, jurisdiction, wallet eligibility and LI.FI approval. Every asset is identified by its verified chain and contract address.</div>{wallet.error && <p role="alert">{wallet.error}</p>}<input className="stock-search" type="search" aria-label="Search verified stock tokens" placeholder="Search issuer token name or contract address" value={query} onChange={event => setQuery(event.target.value)}/>{error ? <p role="status">{error}</p> : !assets.length ? <Skeleton label="Loading verified stock-token registry"/> : !rows.length ? <p className="pool-status">No verified token deployment matches the supported networks and search.</p> : <div className="stock-list">{rows.slice(0, 100).map(item => <button className="stock-row" key={`${item.asset.id}:${item.chainId}:${item.contractAddress}`} onClick={() => setSelected({ asset: item.asset, chainId: item.chainId, address: item.contractAddress })}><div><strong>{item.asset.symbol}</strong><span>{item.asset.name}</span></div><span>{catalog.chains.find(c => c.id === item.chainId)?.name}</span><code>{item.contractAddress.slice(0, 8)}…{item.contractAddress.slice(-6)}</code></button>)}</div>}{rows.length > 100 && <p>Showing the first 100 matches. Refine your search.</p>}{selected && <StockDetail key={`${selected.asset.id}:${selected.chainId}:${selected.address}`} {...selected} account={wallet.account} executionEnabled={executionEnabled}/>}</ToolShell>;
+    return <ToolShell active="stocks" title="Stocks" subtitle="Tokenized market exposure. These are tokens, not actual shares, and do not grant shareholder rights." account={wallet.account} onConnect={() => { wallet.connect(); }} wide><div className="tool-alert">Availability depends on issuer terms, jurisdiction, wallet eligibility and LI.FI approval. Every asset is identified by its verified chain and contract address.</div>{wallet.error && <p role="alert">{wallet.error}</p>}<section className="stock-market-featured"><h2>Featured stocks</h2><div className="stock-market-grid">{assets.filter(a=>a.deployments.some(d=>catalog.chains.some(c=>c.id===d.chainId&&c.chainType==='EVM'&&c.mainnet!==false))).slice(0,4).map(a=>{const d=a.deployments.find(d=>catalog.chains.some(c=>c.id===d.chainId&&c.chainType==='EVM'&&c.mainnet!==false))!;return <Link key={a.id} href={stockTradeHref(a,d.chainId,d.contractAddress)}><StockLogo asset={a}/><strong>{a.symbol}</strong><small>{a.name.split(' • ')[0]}</small><span>Trade ↗</span></Link>})}</div></section><h2>All stocks</h2><input className="stock-search" type="search" aria-label="Search verified stock tokens" placeholder="Search issuer token name or contract address" value={query} onChange={event => {setQuery(event.target.value);setLimit(30);}}/>{error ? <p role="status">{error}</p> : !assets.length ? <Skeleton label="Loading verified stock-token registry"/> : !rows.length ? <p className="pool-status">No verified token deployment matches the supported networks and search.</p> : <div className="stock-list">{rows.slice(0, limit).map(item => <div className="stock-row stock-market-row" key={`${item.asset.id}:${item.chainId}:${item.contractAddress}`} ><div className="stock-market-identity"><StockLogo asset={item.asset}/><div><strong>{item.asset.symbol}</strong><span>{item.asset.name.split(' • ')[0]}</span></div></div><span>{catalog.chains.find(c => c.id === item.chainId)?.name}</span><code>{item.contractAddress.slice(0, 8)}…{item.contractAddress.slice(-6)}</code><button onClick={() => setSelected({asset:item.asset,chainId:item.chainId,address:item.contractAddress})}>Details</button><Link className="stock-market-trade" href={stockTradeHref(item.asset,item.chainId,item.contractAddress)}>Trade ↗</Link></div>)}</div>}{rows.length > limit && <button className="stock-market-trade" onClick={()=>setLimit(n=>n+30)}>Load more ({rows.length-limit} remaining)</button>}{selected && <StockDetail key={`${selected.asset.id}:${selected.chainId}:${selected.address}`} {...selected} account={wallet.account} executionEnabled={executionEnabled}/>}</ToolShell>;
 }
 export function StocksPage() { return stocksEnabled ? <EnabledStocks /> : <ToolShell active="stocks" title="Stock tokens" subtitle="This feature is off until LI.FI approval is confirmed."><section className="tool-panel feature-gate"><h2>Not enabled</h2><p>No stock-token routes or quotes are requested while this feature is off. These would be tokens, not actual shares. Availability and eligibility must be confirmed with LI.FI before activation.</p></section></ToolShell>; }
