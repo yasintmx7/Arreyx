@@ -5,7 +5,7 @@ import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import localFont from 'next/font/local';
 import { useEffect, useRef, useState } from 'react';
-import { Activity, ChartNoAxesCombined, ArrowRight, ArrowUpRight, Check, ChevronDown, Droplets, Eye, GitBranch, ListFilter, Menu, PieChart, ShieldCheck, Wallet, X } from 'lucide-react';
+import { Activity, ChartNoAxesCombined, ArrowRight, ArrowUpRight, Check, ChevronDown, Droplets, GitBranch, ListFilter, Menu, PieChart, ShieldCheck, Wallet, X } from 'lucide-react';
 import styles from './home/home.module.css';
 import { LiquidityCore, CoreStocks, useCoreStocks, StockLogo, type Asset } from './home/liquidity-core';
 import { useHomeMotion } from './home/use-home-motion';
@@ -56,37 +56,24 @@ function NetworkBackground() {
   </svg></div>;
 }
 
-function RouteCard({ stock }: { stock?: Asset }) {
+function RouteCard() {
   const [phase, setPhase] = useState(0);
-  useEffect(() => { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; const timer = setInterval(() => { if (!document.hidden) setPhase(p => (p + 1) % 6); }, 3000); return () => clearInterval(timer); }, []);
-  const stockExample = Boolean(stock && phase >= 3);
+  useEffect(() => {
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const timer = setInterval(() => { if (!motion.matches && !document.hidden) setPhase(p => (p + 1) % 3); }, 3000);
+    return () => clearInterval(timer);
+  }, []);
   return <div className={styles.heroVisual} data-motion>
-    <svg className={styles.heroRoutes} viewBox="0 0 620 540" fill="none" aria-hidden="true">
-      <path className={styles.routeTrack} d="M-20 90H140Q170 90 170 120V156Q170 186 200 186H590" />
-      <path className={styles.routeTrack} d="M-10 400H92Q130 400 130 362V346Q130 308 168 308H448Q486 308 486 346V454Q486 484 516 484H640" />
-      <path className={styles.routeTrack} d="M294-20V58Q294 90 326 90H544Q576 90 576 122V255Q576 287 608 287H660" />
-      <path className={styles.routeFlow} d="M-20 90H140Q170 90 170 120V156Q170 186 200 186H590" />
-      <path className={styles.routeFlowSecondary} d="M-10 400H92Q130 400 130 362V346Q130 308 168 308H448Q486 308 486 346V454Q486 484 516 484H640" />
-      <circle cx="70" cy="90" r="5" /><circle cx="576" cy="225" r="5" /><circle cx="518" cy="484" r="5" />
-    </svg>
-    <span className={`${styles.floatingNode} ${styles.floatingNodeOne}`} aria-hidden="true"><NetworkLogo file="base" name="" size={25} /></span>
-    <span className={`${styles.floatingNode} ${styles.floatingNodeTwo}`} aria-hidden="true"><NetworkLogo file="optimism" name="" size={24} /></span>
     <article className={styles.routeCard} aria-label="Illustrative route preview">
-      <div className={styles.routeCardTop}><span><GitBranch size={14} /> ROUTE PREVIEW</span><span className={styles.exampleTag}>Example</span></div>
-      <div className={styles.routeEndpoints}>
-        <svg className={styles.endpointRoute} viewBox="0 0 320 150" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M58 51 C110 12 210 12 262 51" /><g className={styles.routeParticle}><circle r="10" fill="#a397ff" opacity=".12" /><circle r="6" fill="#a397ff" opacity=".22" /><circle r="2.8" fill="#e7e2ff" /></g></svg>
-        <div><span className={styles.networkEmblem}>{stockExample ? <span>$</span> : <NetworkLogo file="ethereum" name="" size={30} />}</span><small>FROM</small><strong>{stockExample ? 'Crypto' : 'Ethereum'}</strong></div>
-        <div className={styles.endpointConnector} aria-hidden="true"><span /><ArrowRight size={17} /><span /></div>
-        <div><span className={`${styles.networkEmblem} ${styles.destinationEmblem}`}>{stockExample && stock ? <StockLogo asset={stock}/> : <NetworkLogo file="arbitrum" name="" size={30} />}</span><small>TO</small><strong>{stockExample ? stock?.symbol : 'Arbitrum'}</strong></div>
+      <div className={styles.routeCardTop}><span><GitBranch size={14}/> ROUTE PREVIEW</span></div>
+      <div className={styles.compactRoute}>
+        <span><NetworkLogo file="ethereum" name="" size={24}/> Ethereum</span>
+        <span className={styles.compactRouteLine} aria-hidden="true"/>
+        <span><NetworkLogo file="arbitrum" name="" size={24}/> Arbitrum</span>
       </div>
-      <div className={styles.routeProgress} aria-hidden="true"><span key={phase} style={{width: ((phase % 3 + 1)/3*100)+'%'}} /></div><div className={styles.routeSteps} data-phase={phase % 3}>
-        <div className={styles.routeStep}><span className={styles.routeStepNumber}>01</span><div><strong>Compare routes</strong><small>See the available paths</small></div><GitBranch size={16} /></div>
-        <div className={styles.routeStep}><span className={styles.routeStepNumber}>02</span><div><strong>Review the details</strong><small>Output, fees, and approvals</small></div><Eye size={16} /></div>
-        <div className={styles.routeStep}><span className={styles.routeStepNumber}>03</span><div><strong>Confirm in your wallet</strong><small>You decide what gets signed</small></div><Wallet size={16} /></div>
-      </div>
+      <ol className={styles.compactTimeline}>{['Compare','Review','Confirm'].map((step,i)=><li key={step} aria-current={phase===i?'step':undefined}><span>{i+1}</span>{step}</li>)}</ol>
       <p className={styles.routeDisclaimer}>Example, not a live quote</p>
     </article>
-    <div className={styles.visualCaption}><span /><span>Different networks. One clear route.</span></div>
   </div>;
 }
 
@@ -153,7 +140,7 @@ export function HomePage() {
         <NetworkBackground />
         <div className={styles.heroCopy} data-motion><h1 id="home-title" aria-label="Find your flow. Keep control."><span className={styles.headlineLine} aria-hidden="true">{['Find', 'your', 'flow.'].map((word, index) => <span className={styles.headlineWord} key={word} style={{ animationDelay: index * 90 + 'ms' }}>{word}{index < 2 ? '\u00a0' : ''}</span>)}</span><span className={`${styles.headlineLine} ${styles.headlineAccent}`} aria-hidden="true">{['Keep', 'control.'].map((word, index) => <span className={styles.headlineWord} key={word} style={{ animationDelay: (index + 3) * 90 + 'ms' }}>{word}{index === 0 ? '\u00a0' : ''}</span>)}</span></h1><p className={styles.heroDescription}>Crypto and tokenized stocks. Every move approved in your wallet.</p><div className={styles.heroActions}><Link prefetch={false} className={styles.primaryButton} href="/swap">Open ArreyX <ArrowUpRight size={18} /></Link></div></div>
         <LiquidityCore assets={assets} />
-        <RouteCard stock={assets[0]} />
+        <RouteCard />
       </section>
 
       <section id="networks" className={styles.networkSection} aria-label="Supported networks" data-motion><div className={`${styles.container} ${styles.networkHeading}`}><p>Across the networks you use</p><Link prefetch={false} href="/docs/networks">Explore coverage <ArrowUpRight size={14} /></Link></div><div className={styles.marquee}><div className={styles.marqueeTrack}>{[0, 1].map(copy => <div className={styles.marqueeGroup} key={copy} aria-hidden={copy === 1 ? true : undefined}>{networks.map(network => <span className={styles.networkItem} key={network.name}><NetworkLogo file={network.file} name="" size={25} /><span>{network.name}</span></span>)}</div>)}</div></div></section>
