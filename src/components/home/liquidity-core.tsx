@@ -6,6 +6,12 @@ import styles from './home.module.css';
 
 type Asset = { id: string; name: string; symbol: string; deployments: { chainId: number; contractAddress: string }[] };
 type Price = { bid: number; ask: number; halted: boolean; at: string };
+const stockDomains: Record<string,string> = { AAPL:'apple.com', MSFT:'microsoft.com', NVDA:'nvidia.com', TSLA:'tesla.com', AMZN:'amazon.com', GOOGL:'abc.xyz', GOOG:'abc.xyz', META:'meta.com', CRM:'salesforce.com', CIEN:'ciena.com', ON:'onsemi.com', AMD:'amd.com', NFLX:'netflix.com', COIN:'coinbase.com' };
+function StockLogo({asset}:{asset:Asset}) {
+  const [failed,setFailed]=useState(false);
+  const domain=stockDomains[asset.symbol.toUpperCase()];
+  return domain&&!failed?<Image src={'https://www.google.com/s2/favicons?sz=128&domain='+domain} alt="" width={24} height={24} unoptimized onError={()=>setFailed(true)}/>:<b aria-hidden="true">{asset.symbol.slice(0,2)}</b>;
+}
 const chains = ['ethereum','arbitrum','base','optimism','polygon','avalanche'];
 
 export function useCoreStocks() {
@@ -17,7 +23,7 @@ export function useCoreStocks() {
       if (!r.ok) throw new Error('Registry unavailable');
       const body = await r.json();
       if (!Array.isArray(body.assets)) throw new Error('Invalid registry');
-      setAssets(body.assets.filter((a: Asset) => a.id && a.symbol && a.deployments?.length).slice(0,8));
+      setAssets(body.assets.filter((a: Asset) => a.id && a.symbol && a.deployments?.length).sort((a:Asset,b:Asset)=>Number(Boolean(stockDomains[b.symbol.toUpperCase()]))-Number(Boolean(stockDomains[a.symbol.toUpperCase()]))).slice(0,8));
       setStatus('ready');
     }).catch(() => { if (!controller.signal.aborted) setStatus('error'); });
     return () => controller.abort();
@@ -78,7 +84,7 @@ export function LiquidityCore({assets}:{assets:Asset[]}) {
   },[]);
   const stocks=assets.slice(0,4);
   return <div ref={scene} className={styles.coreScene} aria-hidden="true" onPointerMove={e=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const r=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty('--tilt-x',((e.clientY-r.top)/r.height-.5)*-12+'deg');e.currentTarget.style.setProperty('--tilt-y',((e.clientX-r.left)/r.width-.5)*12+'deg');}} onPointerLeave={e=>{e.currentTarget.style.setProperty('--tilt-x','0deg');e.currentTarget.style.setProperty('--tilt-y','0deg');}} onPointerUp={e=>{e.currentTarget.style.setProperty('--tilt-x','0deg');e.currentTarget.style.setProperty('--tilt-y','0deg');}}>
-    <div className={styles.coreDepth}><div className={styles.coreHalo}/><div className={styles.coreOrb}/><div className={styles.coreRingThree}/><div className={styles.coreRing}>{chains.map((chain,i)=><span key={chain} data-orbit="chain" data-index={i} data-count={chains.length}><Image src={'/home/networks/'+chain+'.svg'} alt="" width={28} height={28} unoptimized/></span>)}</div><div className={styles.stockRing}>{stocks.map((asset,i)=><span key={asset.id} data-orbit="stock" data-index={i} data-count={stocks.length}>{asset.symbol}</span>)}</div><canvas ref={canvas} className={styles.coreCanvas}/></div>
+    <div className={styles.coreDepth}><div className={styles.coreHalo}/><div className={styles.coreOrb}/><div className={styles.coreRingThree}/><div className={styles.coreRing}>{chains.map((chain,i)=><span key={chain} data-orbit="chain" data-index={i} data-count={chains.length}><Image src={'/home/networks/'+chain+'.svg'} alt="" width={28} height={28} unoptimized/></span>)}</div><div className={styles.stockRing}>{stocks.map((asset,i)=><span key={asset.id} data-orbit="stock" data-index={i} data-count={stocks.length}><StockLogo asset={asset}/><small>{asset.symbol}</small></span>)}</div><canvas ref={canvas} className={styles.coreCanvas}/></div>
   </div>;
 }
 
@@ -102,7 +108,7 @@ function StockCard({asset}:{asset:Asset}) {
   const p=prices.at(-1);
   const values=prices.map(x=>(x.bid+x.ask)/2);
   const min=Math.min(...values),max=Math.max(...values);
-  return <article className={styles.stockCard}><small>{asset.symbol}</small><h3>{asset.name}</h3><strong>{p&&!failed?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(p.bid):'—'}</strong><small>{failed?'Price unavailable':p?.halted?'Trading halted':p?'Issuer bid · '+p.at:'Loading issuer price'}</small>{values.length>1&&!failed?<svg viewBox="0 0 160 40" role="img" aria-label="Observed issuer midpoint prices"><polyline points={values.map((v,i)=>i*160/(values.length-1)+','+(35-(v-min)/Math.max(max-min,.000001)*30)).join(' ')} fill="none" stroke="#62e8f5" strokeWidth="2"/></svg>:<small>Awaiting price history</small>}<Link href="/stocks">View trade availability ↗</Link></article>;
+  return <article className={styles.stockCard}><small className={styles.stockIdentity}><StockLogo asset={asset}/>{asset.symbol}</small><h3>{asset.name}</h3><strong>{p&&!failed?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(p.bid):'—'}</strong><small>{failed?'Price unavailable':p?.halted?'Trading halted':p?'Issuer bid · '+p.at:'Loading issuer price'}</small>{values.length>1&&!failed?<svg viewBox="0 0 160 40" role="img" aria-label="Observed issuer midpoint prices"><polyline points={values.map((v,i)=>i*160/(values.length-1)+','+(35-(v-min)/Math.max(max-min,.000001)*30)).join(' ')} fill="none" stroke="#62e8f5" strokeWidth="2"/></svg>:<small>Awaiting price history</small>}<Link href="/stocks">View trade availability ↗</Link></article>;
 }
 export function CoreStocks({assets,status}:{assets:Asset[];status:string}) {
   return <div className={styles.stockSection}><div className={styles.stockGrid}>{assets.slice(0,4).map(asset=><StockCard key={asset.id} asset={asset}/>)}</div>{!assets.length&&<p role="status">{status==='loading'?'Loading verified stock tokens…':status==='error'?'Stock registry unavailable.':'No active stock tokens returned.'}</p>}<p>Stock tokens provide economic exposure, not direct ownership of shares or shareholder voting rights. Issuer, market, liquidity and smart contract risks apply. Trading depends on regional restrictions, wallet eligibility and provider availability. <Link href="/risk">Read risk disclosure.</Link></p></div>;
