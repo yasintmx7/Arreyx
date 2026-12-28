@@ -13,6 +13,8 @@ export function StockLogo({asset}:{asset:Asset}) {
   const domain=stockDomains[asset.symbol.toUpperCase()];
   return domain&&!failed?<Image src={'https://www.google.com/s2/favicons?sz=128&domain='+domain} alt="" width={24} height={24} unoptimized onError={()=>setFailed(true)}/>:<b aria-hidden="true">{asset.symbol.slice(0,2)}</b>;
 }
+const featuredSymbols=['NVDA','AAPL','MSFT','GOOGL','GOOG','TSLA','AMZN','META'];
+const stockRank=(symbol:string)=>{const i=featuredSymbols.indexOf(symbol.toUpperCase());return i<0?999:i;};
 const chains = ['ethereum','arbitrum','base','optimism','polygon','avalanche'];
 
 export function useCoreStocks() {
@@ -23,8 +25,9 @@ export function useCoreStocks() {
     fetch('/api/stocks?resource=assets',{signal:controller.signal}).then(async r => {
       if (!r.ok) throw new Error('Registry unavailable');
       const body = await r.json();
+      if (controller.signal.aborted) return;
       if (!Array.isArray(body.assets)) throw new Error('Invalid registry');
-      setAssets(body.assets.filter((a: Asset) => a.id && a.symbol && a.deployments?.length).sort((a:Asset,b:Asset)=>Number(Boolean(stockDomains[b.symbol.toUpperCase()]))-Number(Boolean(stockDomains[a.symbol.toUpperCase()]))).slice(0,8));
+      setAssets(body.assets.filter((a: Asset) => a.id && a.symbol && a.deployments?.length).sort((a:Asset,b:Asset)=>stockRank(a.symbol)-stockRank(b.symbol)||Number(Boolean(stockDomains[b.symbol.toUpperCase()]))-Number(Boolean(stockDomains[a.symbol.toUpperCase()]))).slice(0,8));
       setStatus('ready');
     }).catch(() => { if (!controller.signal.aborted) setStatus('error'); });
     return () => controller.abort();
@@ -45,11 +48,11 @@ export function LiquidityCore({assets}:{assets:Asset[]}) {
       w = el.clientWidth; h = el.clientHeight; dpr = Math.min(devicePixelRatio,2);
       el.width = Math.round(w*dpr); el.height = Math.round(h*dpr);
     };
+    const nodes=stage.querySelectorAll<HTMLElement>('[data-orbit]');
     const draw = (time:number) => {
       if (!w || !h) return;
       ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
       const t = reduced.matches ? 0 : time/1000;
-      const nodes=stage.querySelectorAll<HTMLElement>('[data-orbit]');
       nodes.forEach(node=>{const stock=node.dataset.orbit==='stock';const i=Number(node.dataset.index);const count=Number(node.dataset.count);const angle=t*(stock?-.16:.22)+i*2*Math.PI/count;const rx=stock?Math.min(w/2-26,174):Math.min(w*.29,115);const ry=stock?176:110;node.style.transform='translate(-50%,-50%) translate('+Math.cos(angle)*rx+'px,'+Math.sin(angle)*ry+'px)';});
       const radius = Math.min(w*.42,175), cycle = Math.floor(t/2), phase = (t%2)/2;
       const a = cycle*Math.PI/3, b = a+Math.PI*2/3;
