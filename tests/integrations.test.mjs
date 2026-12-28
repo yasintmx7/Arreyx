@@ -91,6 +91,19 @@ async function response(handler, url, method = 'GET', body) { let raw = ''; cons
         });
         global.fetch = async (url) => { calls++; const body = String(url).includes('/assets') ? { assets: [{ id: 'fixture-id', tokenSymbol: 'TEST', tokenName: 'Test token fixture', status: 'ASSET_STATUS_ACTIVE', currentMultiplier: '2', deployments: [{ chainId: 4663, contractAddress: stockAddress }] }] } : { quotes: [{ bid: '10', ask: '12', isTradingHalt: false, generatedAt: '2026-12-27T00:00:00Z', deployments: [{ chainId: 4663, contractAddress: stockAddress }] }] }; return { ok: true, status: 200, text: async () => JSON.stringify(body) }; };
         await test('Stock prices match verified chain/address identity and apply issuer multiplier', async () => { const r = await response(stocks, `/api/stocks?resource=price&id=fixture-id&chainId=4663&address=${stockAddress}`); assert.equal(r.status, 200); assert.equal(r.body.bid, 20); assert.equal(r.body.ask, 24); const wrong = await response(stocks, `/api/stocks?resource=price&id=fixture-id&chainId=1&address=${stockAddress}`); assert.equal(wrong.status, 400); });
+        await test('Cloudflare Pages stock endpoint serves public data and rejects unverified identities', async () => {
+            const { onRequest } = fromRepo(path.join(repo, 'functions/api/stocks.ts'));
+            const listing = await onRequest({ request: new Request('https://example.pages.dev/api/stocks?resource=assets') });
+            assert.equal(listing.status, 200);
+            const body = await listing.json();
+            assert.equal(body.executionEnabled, false);
+            assert.equal(body.assets[0].id, 'fixture-id');
+            const price = await onRequest({ request: new Request(`https://example.pages.dev/api/stocks?resource=price&id=fixture-id&chainId=4663&address=${stockAddress}`) });
+            assert.equal((await price.json()).bid, 20);
+            const invalid = await onRequest({ request: new Request(`https://example.pages.dev/api/stocks?resource=price&id=fixture-id&chainId=1&address=${stockAddress}`) });
+            assert.equal(invalid.status, 400);
+            assert.equal((await onRequest({ request: new Request('https://example.pages.dev/api/stocks', { method: 'POST' }) })).status, 405);
+        });
         await test('Stocks quote boundary rejects placeholder wallets and unknown token contracts', async () => { const empty = await response(proxy, '/api/lifi/quote?fromAddress=0x0000000000000000000000000000000000000000'); assert.equal(empty.status, 400); const bad = await response(proxy, `/api/lifi/quote?fromAddress=${a}&toAddress=${a}&fromChain=1&toChain=4663&fromToken=${b}&toToken=${b}&fromAmount=1`); assert.equal(bad.status, 400); });
         await test('Stock quote proxy forwards actual addresses and forces the approved integrator and simulation', async () => { const saved = global.fetch; let forwarded; global.fetch = async (url, options) => { if (String(url).startsWith('https://li.quest/')) {
             forwarded = JSON.parse(options.body);
