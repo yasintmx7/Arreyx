@@ -8,7 +8,7 @@ export function DocsArticle({ page, children }: { page: DocsPage; children?: Rea
   const index = docsPages.findIndex(item => item.slug === page.slug);
   const previous = docsPages[index - 1];
   const next = docsPages[index + 1];
-  const text = [page.title, page.description, page.intro, page.note, ...page.sections.flatMap(section => [section.title, ...(section.paragraphs ?? []), ...(section.bullets ?? []), ...(section.steps ?? []), ...(section.diagram ?? []), section.note, section.table ? [section.table.headers.join(' | '), ...section.table.rows.map(row => row.join(' | '))].join('\n') : '', ...(section.cards ?? []).map(card => `${card.title}: ${card.description} (${card.href})`)])].filter(Boolean).join('\n\n');
+  const text = [page.title, page.description, page.intro, page.note, ...page.sections.flatMap(section => [section.title, ...(section.paragraphs ?? []), ...(section.bullets ?? []), ...(section.steps ?? []), section.note, section.table ? [section.table.headers.join(' | '), ...section.table.rows.map(row => row.join(' | '))].join('\n') : '', ...(section.cards ?? []).map(card => `${card.title}: ${card.description} (${card.href})`)])].filter(Boolean).join('\n\n');
 
   return <article className="docs-article">
     <header className="docs-article-header"><p className="docs-eyebrow">{page.group}</p><div className="docs-title-row"><h1>{page.title}</h1><DocsCopyButton key={page.slug} text={text} /></div><p className="docs-description">{page.description}</p></header>
@@ -19,7 +19,6 @@ export function DocsArticle({ page, children }: { page: DocsPage; children?: Rea
       {page.sections.map(section => <section key={section.id} id={section.id}>
         <h2><a href={`#${section.id}`} aria-label={`Link to ${section.title}`}><LinkIcon size={15} /></a>{section.title}</h2>
         {section.paragraphs?.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
-        {section.diagram && <ol className="docs-architecture" aria-label={section.title}>{section.diagram.map((node,i)=><li key={node}><span>{String(i+1).padStart(2,'0')}</span><strong>{node}</strong></li>)}</ol>}
         {section.steps && <ol className="docs-steps">{section.steps.map(step => <li key={step}>{step}</li>)}</ol>}
         {section.bullets && <ul>{section.bullets.map(bullet => <li key={bullet}>{bullet}</li>)}</ul>}
         {section.table && <div className="docs-table-wrap"><table><thead><tr>{section.table.headers.map(header => <th key={header} scope="col">{header}</th>)}</tr></thead><tbody>{section.table.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, columnIndex) => <td key={columnIndex} data-label={section.table?.headers[columnIndex]}>{cell}</td>)}</tr>)}</tbody></table></div>}

@@ -1,6 +1,6 @@
 # ArreyX
 
-A self-custodial trading and asset-management interface. ArreyX combines LI.FI swaps and bridges, CoW Protocol limit and TWAP orders, Uniswap V3 pool creation and full-range liquidity, Blockscout wallet balances, GeckoTerminal pool discovery, GoPlus token checks, allowance revocation, and transaction receipts.
+A self-custodial trading and asset-management interface. ArreyX combines LI.FI swaps and bridges, CoW Protocol limit and TWAP orders, Uniswap V3 pool creation and full-range liquidity, Blockscout portfolios, GeckoTerminal pool discovery, GoPlus token checks, allowance revocation, and transaction receipts.
 
 ## Run
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the local address printed by Next.js. The main routes are `/swap`, `/bridge`, `/pools`, `/orders`, `/liquidity`, `/safety`, and `/activity`. Vercel redirects the older `/app` path to `/swap`. The build is a static export.
+Open the local address printed by Next.js. The main routes are `/swap`, `/bridge`, `/pools`, `/portfolio`, `/orders`, `/liquidity`, `/safety`, and `/activity`. Vercel redirects the older `/app` path to `/swap`. The build is a static export.
 
 ## Documentation
 
@@ -31,7 +31,7 @@ The interface offers Ethereum, Arbitrum, Base, BNB Chain, OP Mainnet, Polygon, A
 
 Pools shows current GeckoTerminal data and internal details. Liquidity reads Uniswap V3 token and pool contracts on Ethereum or Base, requests exact ERC-20 approvals, and sends pool creation or position-minting calldata to the official position manager. Creating a pool requires an initial price; entering an incorrect price can expose deposits to immediate arbitrage.
 
-The wallet drawer enumerates indexed balances for the supported Blockscout networks and totals only assets with an available exchange rate. Safety requests live GoPlus fields and can inspect and revoke an exact ERC-20 token/spender allowance. Activity combines LI.FI route history with browser-saved receipts for direct liquidity and approval transactions. Orders embeds CoW Protocol's live limit and TWAP interface with exact approvals and price-impact blocking.
+Portfolio enumerates indexed balances for the supported Blockscout networks and totals only assets with an available exchange rate. Safety requests live GoPlus fields and can inspect and revoke an exact ERC-20 token/spender allowance. Activity combines LI.FI route history with browser-saved receipts for direct liquidity and approval transactions. Orders embeds CoW Protocol's live limit and TWAP interface with exact approvals and price-impact blocking.
 
 Public RPCs are used unless dedicated `NEXT_PUBLIC_RPC_*` endpoints are configured. WalletConnect support is enabled by `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`. Apply origin restrictions and quotas at the RPC provider. Always review token contracts, network, recipient, approvals, minimum received, pool price, and wallet transaction details before signing.
 

@@ -7,11 +7,8 @@ import styles from './home.module.css';
 
 export type Asset = { id: string; name: string; symbol: string; deployments: { chainId: number; contractAddress: string }[] };
 type Price = { bid: number; ask: number; halted: boolean; at: string };
-const stockDomains: Record<string,string> = { AAPL:'apple.com', MSFT:'microsoft.com', NVDA:'nvidia.com', TSLA:'tesla.com', AMZN:'amazon.com', GOOGL:'google.com', GOOG:'google.com', META:'meta.com', P:'everpure.com', CRM:'salesforce.com', CIEN:'ciena.com', ON:'onsemi.com', AMD:'amd.com', NFLX:'netflix.com', COIN:'coinbase.com' };
 export function StockLogo({asset}:{asset:Asset}) {
-  const [failed,setFailed]=useState(false);
-  const domain=stockDomains[asset.symbol.toUpperCase()];
-  return domain&&!failed?<Image src={'https://www.google.com/s2/favicons?sz=128&domain='+domain} alt="" width={24} height={24} unoptimized onError={()=>setFailed(true)}/>:<b aria-hidden="true">{asset.symbol.slice(0,2)}</b>;
+  return <b aria-hidden="true">{asset.symbol.slice(0,2)}</b>;
 }
 const featuredSymbols=['NVDA','AAPL','MSFT','GOOGL','GOOG','TSLA','AMZN','META'];
 const stockRank=(symbol:string)=>{const i=featuredSymbols.indexOf(symbol.toUpperCase());return i<0?999:i;};
@@ -27,7 +24,7 @@ export function useCoreStocks() {
       const body = await r.json();
       if (controller.signal.aborted) return;
       if (!Array.isArray(body.assets)) throw new Error('Invalid registry');
-      setAssets(body.assets.filter((a: Asset) => a.id && a.symbol && a.deployments?.length).sort((a:Asset,b:Asset)=>stockRank(a.symbol)-stockRank(b.symbol)||Number(Boolean(stockDomains[b.symbol.toUpperCase()]))-Number(Boolean(stockDomains[a.symbol.toUpperCase()]))).slice(0,8));
+      setAssets(body.assets.filter((a: Asset) => a.id && a.symbol && a.deployments?.length).sort((a:Asset,b:Asset)=>stockRank(a.symbol)-stockRank(b.symbol)).slice(0,8));
       setStatus('ready');
     }).catch(() => { if (!controller.signal.aborted) setStatus('error'); });
     return () => controller.abort();
@@ -119,7 +116,7 @@ function StockCard({asset}:{asset:Asset}) {
     <div className={styles.stockIdentity}><span className={styles.stockLogo}><StockLogo asset={asset}/></span><div><h3>{asset.symbol}</h3><small title={name}>{name}</small></div></div>
     <div className={styles.stockPrice}><strong>{p&&!failed?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(p.bid):'—'}</strong><small>{failed?'Unavailable':p?.halted?'Trading halted':p?'Issuer bid':'Loading price'}</small></div>
     {values.length>1&&!failed&&<svg viewBox="0 0 160 40" role="img" aria-label="Observed issuer midpoint prices"><polyline points={values.map((v,i)=>i*160/(values.length-1)+','+(35-(v-min)/Math.max(max-min,.000001)*30)).join(' ')} fill="none" stroke="#62e8f5" strokeWidth="2"/></svg>}
-    <div className={styles.stockFooter}><small>{updated&&!failed?'Updated '+updated+' UTC':'Tokenized stock'}</small><Link href={'/swap?'+new URLSearchParams({stock:asset.id,chainId:String(asset.deployments[0].chainId),address:asset.deployments[0].contractAddress}).toString()} aria-label={'Trade '+asset.symbol}>Trade <ArrowUpRight size={14}/></Link></div>
+    <div className={styles.stockFooter}><small>{updated&&!failed?'Updated '+updated+' UTC':'Stock token'}</small><Link href="/stocks" aria-label={'Explore stock tokens including '+asset.symbol}>Explore <ArrowUpRight size={14}/></Link></div>
   </article>;
 }
 export function CoreStocks({assets,status}:{assets:Asset[];status:string}) {

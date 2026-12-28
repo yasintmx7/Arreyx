@@ -1,7 +1,6 @@
 export type DocsSection = {
   id: string;
   title: string;
-  diagram?: string[];
   paragraphs?: string[];
   steps?: string[];
   bullets?: string[];
@@ -24,20 +23,17 @@ export const docsPages: DocsPage[] = [
   {
     slug: '', title: 'ArreyX', group: 'Get started',
     description: 'Trade and manage onchain assets. Keep control.',
-    intro: 'ArreyX brings swaps, bridges, tokenized stocks, orders, liquidity, and wallet tools into one interface. Compare live routes and review your assets while your wallet stays in control of every transaction.',
+    intro: 'ArreyX brings swaps, bridges, orders, liquidity, and wallet tools into one interface. Compare live routes and review your assets while your wallet stays in control of every transaction.',
     note: 'ArreyX never asks for a recovery phrase or private key. Review the network, token contracts, recipient, and amounts in your wallet before signing.',
     sections: [
       { id: 'what-you-can-do', title: 'What you can do', table: { headers: ['Tool', 'Use it to'], rows: [
         ['Swap', 'Exchange assets on the same network with routes from LI.FI.'],
         ['Bridge', 'Move supported assets between networks.'],
-        ['Stocks', 'Explore verified tokenized stock deployments and eligible routes.'],
         ['Orders', 'Place limit and time-weighted orders through CoW Protocol.'],
         ['Liquidity', 'Create and manage full-range Uniswap V3 positions.'],
-        ['Wallet & Safety', 'Review indexed balances, token risk signals, and exact allowances.'],
+        ['Portfolio & Safety', 'Review indexed balances, token risk signals, and exact allowances.'],
       ] } },
       { id: 'start-here', title: 'Start here', cards: [
-        { href: '/docs/architecture', title: 'System architecture', description: 'Explore the application layers and execution boundaries.' },
-        { href: '/docs/stocks', title: 'Tokenized stocks', description: 'Understand issuer pricing and eligibility.' },
         { href: '/docs/quickstart', title: 'Quickstart', description: 'Connect a wallet and prepare your first route.' },
         { href: '/docs/how-it-works', title: 'How it works', description: 'Understand quotes, approvals, and execution.' },
         { href: '/docs/safety', title: 'Token safety', description: 'Check contracts and manage allowances.' },
@@ -56,7 +52,7 @@ export const docsPages: DocsPage[] = [
   {
     slug: 'how-it-works', title: 'How it works', group: 'Get started', description: 'Live providers prepare the route. Your wallet approves it.',
     sections: [
-      { id: 'live-quotes', title: 'Live quotes and data', paragraphs: ['LI.FI supplies current swap and bridge routes. CoW Protocol handles the embedded order interface. GeckoTerminal supplies pool market data, Blockscout indexes wallet balances, and GoPlus supplies token risk fields.', 'Availability depends on the provider, selected network, token, and current market conditions. A displayed estimate can change before execution.'] },
+      { id: 'live-quotes', title: 'Live quotes and data', paragraphs: ['LI.FI supplies current swap and bridge routes. CoW Protocol handles the embedded order interface. GeckoTerminal supplies pool market data, Blockscout indexes portfolio balances, and GoPlus supplies token risk fields.', 'Availability depends on the provider, selected network, token, and current market conditions. A displayed estimate can change before execution.'] },
       { id: 'approvals-and-signatures', title: 'Approvals and signatures', paragraphs: ['An ERC-20 allowance permits a specific spender contract to transfer a token up to the approved amount. An approval can be a separate transaction from the trade or liquidity operation.', 'Review the exact token, spender, amount, and network. Sign only requests you understand. Use Safety to inspect and revoke an exact token/spender allowance.'] },
       { id: 'custody', title: 'Your wallet stays in control', paragraphs: ['ArreyX prepares requests for your connected wallet. It does not collect recovery phrases or private keys. Protocol, token, bridge, and smart contract risks still apply when using a self-custodial interface.'], cards: [{ href: '/risk', title: 'Read the risk disclosure', description: 'Understand the limits of the interface and its providers.' }] },
     ],
@@ -94,9 +90,9 @@ export const docsPages: DocsPage[] = [
     ],
   },
   {
-    slug: 'portfolio', title: 'Wallet balances', group: 'Your assets', description: 'Review indexed balances and available USD prices.',
+    slug: 'portfolio', title: 'Portfolio', group: 'Your assets', description: 'Review indexed balances and available USD prices.',
     sections: [
-      { id: 'supported-indexers', title: 'Supported indexes', paragraphs: ['The wallet drawer reads public Blockscout indexes for Ethereum, Base, Arbitrum, OP Mainnet, and Gnosis. Open the connected wallet from the application header. Filter by network, search assets, hide values, or expand small balances. Unpriced assets are excluded from USD totals. Historical value is not invented when the indexers do not supply it.'] },
+      { id: 'supported-indexers', title: 'Supported indexes', paragraphs: ['Portfolio reads public Blockscout indexes for Ethereum, Base, Arbitrum, OP Mainnet, and Gnosis. Choose one network or All supported to review indexed balances. Allocation can be grouped by chain or token. Search assets, hide values, and optionally hide balances under $1. Unpriced assets are excluded from USD totals. Historical value is not invented when the indexers do not supply it.'] },
       { id: 'balances-and-prices', title: 'Balances and prices', paragraphs: ['The priced total uses available exchange rates. Some tokens have no price data. Enable Show unpriced assets to include them in the list. Indexers can lag behind recent transactions, so use the explorer to verify a balance when necessary.'], note: 'An unexpected token in your wallet is not an endorsement. Spam and malicious tokens can appear in public indexes.' },
       { id: 'refresh-and-filter', title: 'Refresh and filter', paragraphs: ['Use the refresh control to request updated data. Search by token name, symbol, network, or contract. If an indexer is unavailable, the page identifies the affected network.'] },
     ],
@@ -113,8 +109,8 @@ export const docsPages: DocsPage[] = [
     slug: 'networks', title: 'Supported networks', group: 'Resources', description: 'Network availability depends on the tool and its provider.',
     sections: [
       { id: 'swaps-and-bridges', title: 'Swaps and bridges', paragraphs: ['Swap and Bridge load mainnet EVM and Solana networks from LI.FI’s live catalog. Search the network selector by name or chain ID. Robinhood Chain, Arc, and Ink are available when the provider returns them; assets and executable routes remain subject to provider availability. Arc uses USDC for gas.', 'LI.FI’s current catalog and routes determine which assets and network pairs are available. Listing a network does not guarantee a route for every token.'] },
-      { id: 'tool-coverage', title: 'Tool coverage', table: { headers: ['Tool', 'Coverage'], rows: [['Liquidity', 'Ethereum and Base.'], ['Wallet balances', 'Ethereum, Base, Arbitrum, OP Mainnet, and Gnosis indexes.'], ['Token safety', 'Ethereum, Base, Arbitrum, BNB Chain, and Polygon.'], ['Orders', 'Networks available in the embedded CoW Protocol interface.']] } },
-      { id: 'wallet-compatibility', title: 'Wallet compatibility', paragraphs: ['Use an EVM wallet for EVM assets and a Solana-compatible wallet for Solana. Wallet balances, direct liquidity, and allowance tools currently use an injected EVM wallet extension. A wallet connected inside the exchange may need to be connected separately for another tool.'] },
+      { id: 'tool-coverage', title: 'Tool coverage', table: { headers: ['Tool', 'Coverage'], rows: [['Liquidity', 'Ethereum and Base.'], ['Portfolio', 'Ethereum, Base, Arbitrum, OP Mainnet, and Gnosis indexes.'], ['Token safety', 'Ethereum, Base, Arbitrum, BNB Chain, and Polygon.'], ['Orders', 'Networks available in the embedded CoW Protocol interface.']] } },
+      { id: 'wallet-compatibility', title: 'Wallet compatibility', paragraphs: ['Use an EVM wallet for EVM assets and a Solana-compatible wallet for Solana. Portfolio, direct liquidity, and allowance tools currently use an injected EVM wallet extension. A wallet connected inside the exchange may need to be connected separately for another tool.'] },
     ],
   },
   {
@@ -131,276 +127,6 @@ export const docsPages: DocsPage[] = [
       { id: 'what-this-checks', title: 'What these checks mean', paragraphs: ['These checks request a public endpoint from each listed data provider in your browser. Operational means the endpoint returned a successful HTTP response at the time of the check.', 'They do not guarantee a specific token, quote, order, RPC call, or transaction will succeed. Use Refresh to run a new check, and consult transaction receipts when investigating an operation.'] },
     ],
   },
-
-  {
-    "slug": "architecture",
-    "title": "System architecture",
-    "group": "Get started",
-    "description": "Application layers, provider boundaries and transaction lifecycle.",
-    "sections": [
-      {
-        "id": "layers",
-        "title": "Architecture overview",
-        "diagram": [
-          "Browser · Next.js / React interface",
-          "Provider adapters · wallet connection",
-          "Vercel API boundary · restricted provider requests",
-          "External protocols / issuer APIs / RPCs",
-          "Wallet-approved execution · blockchain settlement"
-        ],
-        "paragraphs": [
-          "The frontend is statically exported. Vercel API functions provide server-side access to restricted provider endpoints. Wallet signing remains separate from the quote and data layers."
-        ]
-      },
-      {
-        "id": "providers",
-        "title": "Integration map",
-        "table": {
-          "headers": [
-            "Component",
-            "Responsibility"
-          ],
-          "rows": [
-            [
-              "LI.FI",
-              "Visible swap and bridge routes; eligible stock funding routes."
-            ],
-            [
-              "CoW Protocol",
-              "Limit and TWAP order interface."
-            ],
-            [
-              "Uniswap V3",
-              "Direct liquidity positions."
-            ],
-            [
-              "Robinhood issuer API",
-              "Verified stock-token deployments and bid/ask prices."
-            ],
-            [
-              "Uniswap Trading API / Relay",
-              "Stock quote previews; not executable through these previews."
-            ],
-            [
-              "Blockscout / GeckoTerminal / GoPlus",
-              "Indexed balances, market observations and token risk signals."
-            ]
-          ]
-        }
-      },
-      {
-        "id": "execution",
-        "title": "Transaction lifecycle",
-        "diagram": [
-          "Select assets and network",
-          "Request current provider quote",
-          "Review amounts, fees and approvals",
-          "Wallet signs approved request",
-          "Check source receipt and provider status",
-          "Confirm destination settlement where applicable"
-        ],
-        "note": "A quote, wallet signature and source receipt are distinct states. None alone guarantees destination delivery."
-      }
-    ]
-  },
-  {
-    "slug": "stocks",
-    "title": "Tokenized stocks",
-    "group": "Trading",
-    "description": "Issuer-backed registry, token pricing, eligibility and execution boundaries.",
-    "sections": [
-      {
-        "id": "registry",
-        "title": "Asset discovery",
-        "paragraphs": [
-          "ArreyX requests the Robinhood issuer registry through /api/stocks. Active assets must have a valid positive multiplier and verified chain ID and contract address. The catalog changes with issuer availability; a ticker alone does not identify a token."
-        ],
-        "diagram": [
-          "Robinhood issuer registry",
-          "Validate active asset and deployment",
-          "Match supported EVM network",
-          "Display token identity and issuer price"
-        ]
-      },
-      {
-        "id": "prices",
-        "title": "Pricing and charts",
-        "paragraphs": [
-          "The price endpoint matches the selected deployment and adjusts issuer bid and ask by the issuer multiplier. Charts use observed bid/ask midpoints collected during the session, not fabricated historical candles. Trading halts and unavailable prices are reported separately."
-        ]
-      },
-      {
-        "id": "trade",
-        "title": "Trading workflow",
-        "steps": [
-          "Open Stocks and choose a verified deployment.",
-          "Connect a compatible EVM wallet.",
-          "Review issuer pricing, regional eligibility and wallet permissions.",
-          "Request an eligible LI.FI funding or selling route.",
-          "Review all wallet requests and verify settlement."
-        ],
-        "note": "Uniswap and Relay stock quotes are previews only. The visible executable stock flow depends on LI.FI configuration and provider approval."
-      },
-      {
-        "id": "ownership",
-        "title": "Ownership and restrictions",
-        "paragraphs": [
-          "Stock tokens provide economic exposure, not direct ownership of shares or shareholder voting rights. Issuer terms, jurisdiction, wallet eligibility, liquidity and smart contract risks apply. Regional allowlists do not establish issuer eligibility or override provider restrictions."
-        ],
-        "cards": [
-          {
-            "href": "/risk",
-            "title": "Risk disclosure",
-            "description": "Review product and protocol risks."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "slug": "developer",
-    "title": "Developer reference",
-    "group": "Resources",
-    "description": "Local setup, API contracts, configuration and release verification.",
-    "sections": [
-      {
-        "id": "setup",
-        "title": "Local development",
-        "steps": [
-          "Use Node.js 20.9 or later and run npm ci.",
-          "Run npm run dev to start the frontend.",
-          "Configure provider keys in the server environment where required.",
-          "Run npm run typecheck, npm run lint, npm test and npm run build before release."
-        ],
-        "note": "A static frontend build does not prove that Vercel API functions or authenticated provider requests work locally."
-      },
-      {
-        "id": "api",
-        "title": "API surface",
-        "table": {
-          "headers": [
-            "Endpoint",
-            "Purpose"
-          ],
-          "rows": [
-            [
-              "GET /api/stocks?resource=assets",
-              "Verified issuer assets and execution configuration indicator."
-            ],
-            [
-              "GET /api/stocks?resource=price",
-              "Requires id, chainId and address; returns bid, ask, halted and at."
-            ],
-            [
-              "POST /api/stock-quotes",
-              "Region-gated Uniswap or Relay stock quote preview."
-            ],
-            [
-              "/api/lifi/*",
-              "Restricted LI.FI server proxy."
-            ],
-            [
-              "/api/relay/*",
-              "Restricted Relay server proxy; not a visible swap selector."
-            ]
-          ]
-        }
-      },
-      {
-        "id": "config",
-        "title": "Environment configuration",
-        "table": {
-          "headers": [
-            "Variable",
-            "Purpose"
-          ],
-          "rows": [
-            [
-              "LIFI_API_KEY",
-              "Private LI.FI access."
-            ],
-            [
-              "UNISWAP_API_KEY",
-              "Private Uniswap Trading API access."
-            ],
-            [
-              "RELAY_API_KEY",
-              "Private Relay access."
-            ],
-            [
-              "STOCKS_ALLOWED_COUNTRIES",
-              "Approved ISO country codes; empty blocks stock quote requests."
-            ],
-            [
-              "NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID",
-              "Optional public WalletConnect project identifier."
-            ]
-          ]
-        },
-        "note": "Never expose private provider credentials in NEXT_PUBLIC variables or commit secrets."
-      },
-      {
-        "id": "release",
-        "title": "Release checklist",
-        "bullets": [
-          "Verify static build and regression tests.",
-          "Check mobile layouts, keyboard navigation and reduced motion.",
-          "Verify provider errors, stale quotes, trading halts and missing keys.",
-          "Test wallet account/network changes and approval review without assuming settlement.",
-          "Use a preview deployment before production approval."
-        ]
-      }
-    ]
-  },
-  {
-    "slug": "activity",
-    "title": "Activity and settlement",
-    "group": "Your assets",
-    "description": "Track routes, receipts and uncertain transaction outcomes.",
-    "sections": [
-      {
-        "id": "records",
-        "title": "Transaction evidence",
-        "paragraphs": [
-          "Activity combines LI.FI route history with browser-saved receipts for direct liquidity and allowance operations. Local receipts are not a complete account ledger and may not follow the user to another browser."
-        ]
-      },
-      {
-        "id": "states",
-        "title": "Settlement states",
-        "table": {
-          "headers": [
-            "State",
-            "Meaning"
-          ],
-          "rows": [
-            [
-              "Quote",
-              "Estimate; no transaction submitted."
-            ],
-            [
-              "Submitted",
-              "A transaction hash exists; confirmation is pending."
-            ],
-            [
-              "Source confirmed",
-              "Origin transaction succeeded; cross-chain delivery may still be pending."
-            ],
-            [
-              "Destination confirmed",
-              "Verify destination receipt and provider outcome."
-            ],
-            [
-              "Unknown or failed",
-              "Investigate provider and explorer evidence before retrying."
-            ]
-          ]
-        },
-        "note": "Never automatically repeat a transfer solely because a status request timed out."
-      }
-    ]
-  }
-
 ];
 
 export function docsHref(slug: string) { return slug ? `/docs/${slug}` : '/docs'; }
@@ -408,7 +134,7 @@ export function findDocsPage(slug: string) { return docsPages.find(page => page.
 
 export const docsIndex = docsPages.map(page => ({
   href: docsHref(page.slug), title: page.title, group: page.group, description: page.description,
-  searchText: [page.title, page.description, page.intro, ...page.sections.flatMap(section => [section.title, ...(section.paragraphs ?? []), ...(section.bullets ?? []), ...(section.steps ?? []), ...(section.diagram ?? [])])].filter(Boolean).join(' '),
+  searchText: [page.title, page.description, page.intro, ...page.sections.flatMap(section => [section.title, ...(section.paragraphs ?? []), ...(section.bullets ?? []), ...(section.steps ?? [])])].filter(Boolean).join(' '),
   sections: [...(page.slug === 'status' ? [{ id: 'current-checks', title: 'Current checks' }] : []), ...page.sections.map(section => ({ id: section.id, title: section.title }))],
 }));
 
