@@ -3,7 +3,7 @@ import { docsHref, docsPages } from '@/lib/docs-content';
 
 export const dynamic = 'force-static';
 
-const routes = ['', '/swap', '/portfolio', '/earn', '/orders', '/liquidity', '/safety', '/activity', '/terms', '/privacy', '/risk', '/support', ...docsPages.map(page => docsHref(page.slug))];
+const routes = ['', '/swap', '/pools', '/portfolio', '/earn', '/orders', '/liquidity', '/safety', '/activity', '/terms', '/privacy', '/risk', '/support', ...docsPages.map(page => docsHref(page.slug))];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return routes.map((route, index) => ({

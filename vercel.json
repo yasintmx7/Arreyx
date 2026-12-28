@@ -19,11 +19,6 @@
       "source": "/bridge",
       "destination": "/swap",
       "permanent": true
-    },
-    {
-      "source": "/pools",
-      "destination": "/swap",
-      "permanent": true
     }
   ],
   "headers": [
