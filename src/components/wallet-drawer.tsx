@@ -3,7 +3,7 @@ import {useEffect,useState,useRef} from 'react';
 import {formatUnits,getAddress} from 'viem';
 import {X,Copy,RefreshCw,Eye,EyeOff,Wallet} from 'lucide-react';
 import Link from 'next/link';
-import {TokenIcon} from './token-icon';
+import {TokenIcon,NetworkIcon} from './token-icon';
 import styles from './wallet-drawer.module.css';
 const portfolioNetworks = {
   1: { name: 'Ethereum', api: 'https://eth.blockscout.com', explorer: 'https://eth.blockscout.com', symbol: 'ETH' },
@@ -34,7 +34,7 @@ export function WalletDrawer({account,onClose,onManage}:{account:string;onClose:
  const [query,setQuery]=useState('');
  const [hidden,setHidden]=useState(false);
  const [small,setSmall]=useState(false);
- const [unpriced,setUnpriced]=useState(false);
+ const [unpriced,setUnpriced]=useState(true);
  const [tab,setTab]=useState('assets');
  const [copied,setCopied]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null);
@@ -78,6 +78,7 @@ export function WalletDrawer({account,onClose,onManage}:{account:string;onClose:
 
 
  const assets=dataIdentity===identity?state.assets.filter(a=>a.amountNumber>0):[];
+ const chainTotals=Object.entries(portfolioNetworks).map(([id,n])=>({id:Number(id),name:n.name,value:assets.filter(a=>a.networkId===Number(id)).reduce((sum,a)=>sum+(a.usd??0),0)})).filter(n=>n.value>0).sort((a,b)=>b.value-a.value);
  const total=assets.reduce((sum,a)=>sum+(a.usd??0),0);
  const matching=assets.filter(a=>(a.symbol+' '+a.name+' '+a.networkName+' '+(a.address??'')).toLowerCase().includes(query.toLowerCase()));
  const dust=matching.filter(a=>a.usd!==null&&a.usd<.01);
@@ -88,10 +89,10 @@ export function WalletDrawer({account,onClose,onManage}:{account:string;onClose:
  <div className={styles.inner}><header className={styles.header}><button onClick={()=>{navigator.clipboard.writeText(account).then(()=>setCopied(true)).catch(()=>setCopied(false));}} aria-label="Copy wallet address"><Wallet size={16}/>{copied?'Copied':account.slice(0,6)+'…'+account.slice(-4)}<Copy size={14}/></button><button onClick={onClose} aria-label="Close wallet"><X size={20}/></button></header>
  <div className={styles.summary}><small>Known USD balance</small><div><strong>{hidden?'••••••':!/^0x[a-fA-F0-9]{40}$/.test(account)?'Unavailable':state.status==='error'?'Unavailable':dataIdentity!==identity||state.status==='loading'?'Loading…':money(total)}</strong><button aria-label={hidden?'Show balances':'Hide balances'} onClick={()=>setHidden(v=>!v)}>{hidden?<EyeOff size={17}/>:<Eye size={17}/>}</button><button aria-label="Refresh balances" onClick={()=>setRefresh(v=>v+1)}><RefreshCw size={17}/></button></div></div>
  <div className={styles.tabs}>{['assets','activity'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t==='assets'?'Assets':'Activity'}</button>)}</div>
- {tab==='assets'?<><div className={styles.filters}><input aria-label="Search assets" placeholder="Search assets" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Network" value={networkId} onChange={e=>setNetworkId(e.target.value==='all'?'all':Number(e.target.value) as NetworkId)}><option value="all">All networks</option>{Object.entries(portfolioNetworks).map(([id,n])=><option key={id} value={id}>{n.name}</option>)}</select></div><div className={styles.list}>
+ {tab==='assets'?<><div className={styles.chainSummary}>{chainTotals.map(n=><button key={n.id} onClick={()=>setNetworkId(n.id as NetworkId)}><NetworkIcon id={n.id} name={n.name} size={18}/><span>{n.name}</span><strong>{hidden?'••':money(n.value)}</strong></button>)}</div><div className={styles.filters}><input aria-label="Search assets" placeholder="Search assets" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Network" value={networkId} onChange={e=>setNetworkId(e.target.value==='all'?'all':Number(e.target.value) as NetworkId)}><option value="all">All networks</option>{Object.entries(portfolioNetworks).map(([id,n])=><option key={id} value={id}>{n.name}</option>)}</select></div><div className={styles.list}>
  {!/^0x[a-fA-F0-9]{40}$/.test(account)?<p>Balances for this wallet network are not supported yet.</p>:state.status==='error'?<p role="alert">{state.error}</p>:dataIdentity!==identity||state.status==='loading'?<p role="status">Loading balances…</p>:null}
  {state.unavailable?.length?<p className={styles.notice}>Partial balances · {state.unavailable.join(', ')} unavailable</p>:null}
- {visible.map(a=><div className={styles.row} key={a.key}><TokenIcon chainId={a.networkId} address={a.address} native={!a.address} name={a.symbol} fallback={a.icon} size={40}/><div><strong>{a.symbol}</strong><small>{a.networkName}</small></div><div className={styles.value}><strong>{hidden?'••••':a.usd===null?'Unpriced':money(a.usd)}</strong><small>{hidden?'••••':compactAmount(a.amountNumber)+' '+a.symbol}</small></div></div>)}
+ {visible.map(a=><div className={styles.row} key={a.key}><TokenIcon chainId={a.networkId} address={a.address} native={!a.address} name={a.symbol} fallback={a.icon} size={40}/><div><strong>{a.symbol}</strong><small>{a.networkName} · {hidden?'••••':compactAmount(a.amountNumber)}</small></div><div className={styles.value}><strong>{hidden?'••••':a.usd===null?'Unpriced':money(a.usd)}</strong><small>{hidden?'••••':a.usd!==null&&a.amountNumber>0?money(a.usd/a.amountNumber)+' / token':a.symbol}</small></div></div>)}
  {state.status==='ready'&&dataIdentity===identity&&!matching.length&&<p>No matching balances.</p>}
  {unpricedCount>0&&<button className={styles.dust} onClick={()=>setUnpriced(v=>!v)}>{unpriced?'Hide':'Show'} unpriced assets ({unpricedCount})</button>}
  {dust.length>0&&<button className={styles.dust} onClick={()=>setSmall(v=>!v)}>{small?'Hide':'Show'} small balances ({dust.length})</button>}</div></>:<div className={styles.list}><p>View transaction history in Activity.</p><Link href="/activity" onClick={onClose}>Open Activity</Link></div>}
