@@ -4,21 +4,31 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowUpRight } from 'lucide-react';
 import styles from './home.module.css';
+import snapshot from './stock-registry-snapshot.json';
 
 export type Asset = { id: string; name: string; symbol: string; deployments: { chainId: number; contractAddress: string }[] };
 type Price = { bid: number; ask: number; halted: boolean; at: string };
 export function StockLogo({asset}:{asset:Asset}) {
-  return <b aria-hidden="true">{asset.symbol.slice(0,2)}</b>;
+  const [failed, setFailed] = useState(false);
+  const record = snapshot.assets.find(item => item.id === asset.id && item.deployments.some(d =>
+    asset.deployments.some(a => a.chainId === d.chainId && a.contractAddress.toLowerCase() === d.contractAddress.toLowerCase())));
+  return record?.logoUrl && !failed
+    ? <Image src={record.logoUrl} alt="" width={24} height={24} unoptimized onError={() => setFailed(true)}/>
+    : <b aria-hidden="true">{asset.symbol.slice(0,2)}</b>;
 }
 const featuredSymbols=['NVDA','AAPL','MSFT','GOOGL','GOOG','TSLA','AMZN','META'];
 const stockRank=(symbol:string)=>{const i=featuredSymbols.indexOf(symbol.toUpperCase());return i<0?999:i;};
 const chains = ['ethereum','arbitrum','base','optimism','polygon','avalanche'];
 
 export function useCoreStocks() {
-  const [assets,setAssets] = useState<Asset[]>([]);
+  const [assets,setAssets] = useState<Asset[]>(snapshot.assets);
   const [status,setStatus] = useState('loading');
   useEffect(() => {
     const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+      setStatus('snapshot');
+    }, 12000);
     fetch('/api/stocks?resource=assets',{signal:controller.signal}).then(async r => {
       if (!r.ok) throw new Error('Registry unavailable');
       const body = await r.json();
@@ -26,8 +36,9 @@ export function useCoreStocks() {
       if (!Array.isArray(body.assets)) throw new Error('Invalid registry');
       setAssets(body.assets.filter((a: Asset) => a.id && a.symbol && a.deployments?.length).sort((a:Asset,b:Asset)=>stockRank(a.symbol)-stockRank(b.symbol)).slice(0,8));
       setStatus('ready');
-    }).catch(() => { if (!controller.signal.aborted) setStatus('error'); });
-    return () => controller.abort();
+    }).catch(() => { if (!controller.signal.aborted) setStatus('snapshot'); })
+      .finally(() => window.clearTimeout(timeout));
+    return () => { window.clearTimeout(timeout); controller.abort(); };
   },[]);
   return {assets,status};
 }
@@ -90,10 +101,11 @@ export function LiquidityCore({assets}:{assets:Asset[]}) {
   </div>;
 }
 
-function StockCard({asset}:{asset:Asset}) {
+function StockCard({asset, live}:{asset:Asset; live:boolean}) {
   const [prices,setPrices]=useState<Price[]>([]);
   const [failed,setFailed]=useState(false);
   useEffect(()=>{
+    if (!live) return;
     const controller=new AbortController();
     const d=asset.deployments[0];
     const load=async()=>{try{
@@ -106,7 +118,7 @@ function StockCard({asset}:{asset:Asset}) {
     }catch{if(!controller.signal.aborted)setFailed(true);}};
     void load();const timer=setInterval(()=>{if(!document.hidden)void load();},60000);
     return()=>{controller.abort();clearInterval(timer);};
-  },[asset]);
+  },[asset, live]);
   const p=prices.at(-1);
   const values=prices.map(x=>(x.bid+x.ask)/2);
   const min=Math.min(...values),max=Math.max(...values);
@@ -114,11 +126,11 @@ function StockCard({asset}:{asset:Asset}) {
   const updated=p?new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',timeZone:'UTC',hour12:false}).format(new Date(p.at)):null;
   return <article className={styles.stockCard}>
     <div className={styles.stockIdentity}><span className={styles.stockLogo}><StockLogo asset={asset}/></span><div><h3>{asset.symbol}</h3><small title={name}>{name}</small></div></div>
-    <div className={styles.stockPrice}><strong>{p&&!failed?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(p.bid):'—'}</strong><small>{failed?'Unavailable':p?.halted?'Trading halted':p?'Issuer bid':'Loading price'}</small></div>
+    <div className={styles.stockPrice}><strong>{live&&p&&!failed?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(p.bid):'—'}</strong><small>{!live?'Live price unavailable':failed?'Unavailable':p?.halted?'Trading halted':p?'Issuer bid':'Loading price'}</small></div>
     {values.length>1&&!failed&&<svg viewBox="0 0 160 40" role="img" aria-label="Observed issuer midpoint prices"><polyline points={values.map((v,i)=>i*160/(values.length-1)+','+(35-(v-min)/Math.max(max-min,.000001)*30)).join(' ')} fill="none" stroke="#62e8f5" strokeWidth="2"/></svg>}
     <div className={styles.stockFooter}><small>{updated&&!failed?'Updated '+updated+' UTC':'Stock token'}</small><Link href="/stocks" aria-label={'Explore stock tokens including '+asset.symbol}>Explore <ArrowUpRight size={14}/></Link></div>
   </article>;
 }
 export function CoreStocks({assets,status}:{assets:Asset[];status:string}) {
-  return <div className={styles.stockSection}><div className={styles.stockGrid}>{assets.slice(0,4).map(asset=><StockCard key={asset.id} asset={asset}/>)}</div>{!assets.length&&<p role="status">{status==='loading'?'Loading verified stock tokens…':status==='error'?'Stock registry unavailable.':'No active stock tokens returned.'}</p>}<p>Stock tokens provide economic exposure, not direct ownership of shares or shareholder voting rights. Issuer, market, liquidity and smart contract risks apply. Trading depends on regional restrictions, wallet eligibility and provider availability. <Link href="/risk">Read risk disclosure.</Link></p></div>;
+  return <div className={styles.stockSection}><div className={styles.stockGrid}>{assets.slice(0,4).map(asset=><StockCard key={asset.id} asset={asset} live={status==='ready'}/>)}</div>{status==='snapshot'&&<p role="status">Showing issuer registry records saved on {snapshot.retrievedAt.slice(0,10)}. Live prices are unavailable.</p>}{status==='loading'&&<p role="status">Checking the live issuer registry…</p>}{!assets.length&&<p role="status">{status==='loading'?'Loading verified stock tokens…':'No active stock tokens returned.'}</p>}<p>Stock tokens provide economic exposure, not direct ownership of shares or shareholder voting rights. Issuer, market, liquidity and smart contract risks apply. Trading depends on regional restrictions, wallet eligibility and provider availability. <Link href="/risk">Read risk disclosure.</Link></p></div>;
 }
