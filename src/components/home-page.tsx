@@ -5,7 +5,7 @@ import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import localFont from 'next/font/local';
 import { useEffect, useRef, useState } from 'react';
-import { Activity, ChartNoAxesCombined, ArrowRight, ArrowUpRight, Check, ChevronDown, Droplets, Eye, GitBranch, ListFilter, Menu, PieChart, ShieldCheck, Wallet, X } from 'lucide-react';
+import { Activity, ChartNoAxesCombined, ArrowRight, ArrowUpRight, Check, ChevronDown, Droplets, Eye, GitBranch, ListFilter, Menu, ShieldCheck, Wallet, X } from 'lucide-react';
 import styles from './home/home.module.css';
 import { LiquidityCore, CoreStocks, useCoreStocks, StockLogo, type Asset } from './home/liquidity-core';
 import { useHomeMotion } from './home/use-home-motion';
@@ -24,15 +24,14 @@ const networks = [
 const features = [
   { key: 'swap', title: 'Swap & Bridge', icon: ArrowRight, href: '/swap', copy: 'Find a route between the assets you want. Compare output and fees before you move.' },
   { key: 'stocks', title: 'Stock Markets', icon: ChartNoAxesCombined, href: '/stocks', copy: 'Discover verified tokenized equities, review issuer prices and explore eligible trading routes.' },
-  { key: 'portfolio', title: 'Portfolio', icon: PieChart, href: '/portfolio', copy: 'See indexed balances and available prices across supported networks.' },
   { key: 'orders', title: 'Orders', icon: ListFilter, href: '/orders', copy: 'Set a limit or spread execution over time with CoW Protocol.' },
   { key: 'liquidity', title: 'Liquidity', icon: Droplets, href: '/liquidity', copy: 'Create and manage full-range Uniswap V3 positions on Ethereum and Base.' },
 ];
 
 const faqs = [
   { question: 'Does ArreyX hold my assets?', answer: 'No. ArreyX is a self-custodial interface. Your wallet holds your assets and asks you to approve signatures and transactions. The protocols and contracts you interact with still carry risk.' },
-  { question: 'Where do routes and market data come from?', answer: 'LI.FI supplies swap and bridge routes. CoW Protocol powers the Orders interface. Liquidity uses Uniswap V3, and pool market data comes from GeckoTerminal. Portfolio balances are indexed by Blockscout.' },
-  { question: 'Which networks can I use?', answer: 'The exchange exposes supported EVM networks and Solana. Available assets and routes depend on LI.FI’s live catalog. Portfolio, Orders, and Liquidity each show the networks supported by their provider.' },
+  { question: 'Where do routes and market data come from?', answer: 'LI.FI supplies swap and bridge routes. CoW Protocol powers the Orders interface. Liquidity uses Uniswap V3, and pool market data comes from GeckoTerminal. Wallet balances are indexed by Blockscout.' },
+  { question: 'Which networks can I use?', answer: 'The exchange exposes supported EVM networks and Solana. Available assets and routes depend on LI.FI’s live catalog. Wallet balances, Orders, and Liquidity each show the networks supported by their provider.' },
   { question: 'Why can the final output change?', answer: 'Prices, liquidity, network fees, and provider availability change. Review the minimum received, fees, approvals, recipient, and final wallet request before signing. A quote is an estimate, not a guarantee.' },
   { question: 'What should I check before approving a token?', answer: 'Check the network, exact token contract, spender contract, and approved amount. An allowance lets that spender transfer tokens up to the approved amount. Never share your recovery phrase or private key.' },
 ];
@@ -82,7 +81,6 @@ function FeatureVisual({ kind, assets }: { kind: string; assets: Asset[] }) {
     {kind === 'swap' && <><span className={styles.miniToken}><NetworkLogo file="ethereum" name="" size={23} /> ETH</span><span className={styles.swapArrows}><ArrowRight size={22} /><ArrowRight size={22} /></span><span className={styles.miniToken}><span className={styles.dollarToken}>$</span> USDC</span></>}
     {kind === 'bridge' && <><span className={styles.miniNetwork}><NetworkLogo file="ethereum" name="" size={26} /></span><svg viewBox="0 0 170 55" fill="none"><path d="M0 28H42Q56 28 56 14Q56 3 70 3H104Q118 3 118 17Q118 28 132 28H170" /><path d="M0 28H42Q56 28 56 41Q56 52 70 52H104Q118 52 118 39Q118 28 132 28H170" /></svg><span className={styles.miniNetwork}><NetworkLogo file="arbitrum" name="" size={26} /></span></>}
     {kind === 'stocks' && <div className={styles.featureStocks}>{assets.slice(0,3).map(asset=><span key={asset.id}><StockLogo asset={asset}/><small>{asset.symbol}</small></span>)}{!assets.length && <span>Verified stock catalog</span>}</div>}
-    {kind === 'portfolio' && <><svg className={styles.portfolioOrbit} viewBox="0 0 90 90"><circle cx="45" cy="45" r="30" /><circle cx="45" cy="45" r="30" /><circle cx="45" cy="45" r="30" /></svg><div className={styles.portfolioLines}><i /><i /><i /></div></>}
     {kind === 'orders' && <><div className={styles.orderLines}><i /><i /><i /><i /></div><span className={styles.orderMarker}><Check size={14} /></span><span className={styles.orderLabel}>Your price. Your pace.</span></>}
     {kind === 'liquidity' && <><span className={styles.liquidityOrbit} /><span className={styles.liquidityOrbit} /><span className={styles.liquidityCore}><Droplets size={25} /></span></>}
   </div>;
