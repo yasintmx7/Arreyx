@@ -1,0 +1,33 @@
+export type BaseStock = {
+  address: `0x${string}`;
+  chainId: 8453 | 4663;
+  issuer?: 'Coinbase' | 'Robinhood';
+  name: string;
+  symbol: string;
+  decimals: number;
+  multiplier: number;
+  paused: boolean;
+  nav: number | null;
+  navAt: string | null;
+};
+export type StockPool = { address: string; protocol: string; price: number | null; liquidity: number | null; volume: number | null };
+export type StockCandle = { time: number; open: number; high: number; low: number; close: number; volume: number };
+export type StockQuote = {
+  chainId: 8453 | 4663;
+  stock: `0x${string}`;
+  tokenIn: `0x${string}`;
+  tokenOut: `0x${string}`;
+  recipient: `0x${string}`;
+  amountIn: string;
+  amountOut: string;
+  minAmountOut: string;
+  slippageBps: number;
+  router: `0x${string}`;
+  protocol: string;
+  kind: 'uni' | 'slip' | 'classic';
+  path: `0x${string}`;
+  routes: { from: `0x${string}`; to: `0x${string}`; stable: boolean; factory: `0x${string}` }[];
+  pools: string[];
+  createdAt: number;
+  deadline: number;
+};
