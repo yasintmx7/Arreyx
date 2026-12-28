@@ -7,7 +7,7 @@ import localFont from 'next/font/local';
 import { useEffect, useRef, useState } from 'react';
 import { Activity, ArrowRight, ArrowUpRight, Check, ChevronDown, Droplets, Eye, GitBranch, ListFilter, Menu, PieChart, ShieldCheck, Wallet, X } from 'lucide-react';
 import styles from './home/home.module.css';
-import { LiquidityCore, CoreStocks, useCoreStocks } from './home/liquidity-core';
+import { LiquidityCore, CoreStocks, useCoreStocks, StockLogo, type Asset } from './home/liquidity-core';
 import { useHomeMotion } from './home/use-home-motion';
 
 const displayFont = localFont({ src: '../../public/home/fonts/space-grotesk-latin.woff2', weight: '400 700', variable: '--home-display', display: 'swap' });
@@ -55,7 +55,7 @@ function NetworkBackground() {
   </svg></div>;
 }
 
-function RouteCard({ stock }: { stock?: string }) {
+function RouteCard({ stock }: { stock?: Asset }) {
   const [phase, setPhase] = useState(0);
   useEffect(() => { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; const timer = setInterval(() => { if (!document.hidden) setPhase(p => (p + 1) % 6); }, 3000); return () => clearInterval(timer); }, []);
   const stockExample = Boolean(stock && phase >= 3);
@@ -76,7 +76,7 @@ function RouteCard({ stock }: { stock?: string }) {
         <svg className={styles.endpointRoute} viewBox="0 0 320 150" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M58 51 C110 12 210 12 262 51" /><g className={styles.routeParticle}><circle r="10" fill="#a397ff" opacity=".12" /><circle r="6" fill="#a397ff" opacity=".22" /><circle r="2.8" fill="#e7e2ff" /></g></svg>
         <div><span className={styles.networkEmblem}>{stockExample ? <span>$</span> : <NetworkLogo file="ethereum" name="" size={30} />}</span><small>FROM</small><strong>{stockExample ? 'Crypto' : 'Ethereum'}</strong></div>
         <div className={styles.endpointConnector} aria-hidden="true"><span /><ArrowRight size={17} /><span /></div>
-        <div><span className={`${styles.networkEmblem} ${styles.destinationEmblem}`}>{stockExample ? <span>↗</span> : <NetworkLogo file="arbitrum" name="" size={30} />}</span><small>TO</small><strong>{stockExample ? stock : 'Arbitrum'}</strong></div>
+        <div><span className={`${styles.networkEmblem} ${styles.destinationEmblem}`}>{stockExample && stock ? <StockLogo asset={stock}/> : <NetworkLogo file="arbitrum" name="" size={30} />}</span><small>TO</small><strong>{stockExample ? stock?.symbol : 'Arbitrum'}</strong></div>
       </div>
       <div className={styles.routeProgress} aria-hidden="true"><span key={phase} style={{width: ((phase % 3 + 1)/3*100)+'%'}} /></div><div className={styles.routeSteps} data-phase={phase % 3}>
         <div className={styles.routeStep}><span className={styles.routeStepNumber}>01</span><div><strong>Compare routes</strong><small>See the available paths</small></div><GitBranch size={16} /></div>
@@ -151,7 +151,7 @@ export function HomePage() {
         <NetworkBackground />
         <div className={styles.heroCopy} data-motion><h1 id="home-title" aria-label="Find your flow. Keep control."><span className={styles.headlineLine} aria-hidden="true">{['Find', 'your', 'flow.'].map((word, index) => <span className={styles.headlineWord} key={word} style={{ animationDelay: index * 90 + 'ms' }}>{word}{index < 2 ? '\u00a0' : ''}</span>)}</span><span className={`${styles.headlineLine} ${styles.headlineAccent}`} aria-hidden="true">{['Keep', 'control.'].map((word, index) => <span className={styles.headlineWord} key={word} style={{ animationDelay: (index + 3) * 90 + 'ms' }}>{word}{index === 0 ? '\u00a0' : ''}</span>)}</span></h1><p className={styles.heroDescription}>Crypto and tokenized stocks. Every move approved in your wallet.</p><div className={styles.heroActions}><Link prefetch={false} className={styles.primaryButton} href="/swap">Open ArreyX <ArrowUpRight size={18} /></Link></div></div>
         <LiquidityCore assets={assets} />
-        <RouteCard stock={assets[0]?.symbol} />
+        <RouteCard stock={assets[0]} />
       </section>
 
       <section id="networks" className={styles.networkSection} aria-label="Supported networks" data-motion><div className={`${styles.container} ${styles.networkHeading}`}><p>Across the networks you use</p><Link prefetch={false} href="/docs/networks">Explore coverage <ArrowUpRight size={14} /></Link></div><div className={styles.marquee}><div className={styles.marqueeTrack}>{[0, 1].map(copy => <div className={styles.marqueeGroup} key={copy} aria-hidden={copy === 1 ? true : undefined}>{networks.map(network => <span className={styles.networkItem} key={network.name}><NetworkLogo file={network.file} name="" size={25} /><span>{network.name}</span></span>)}</div>)}</div></div></section>
