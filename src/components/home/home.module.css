@@ -413,3 +413,21 @@
 .stockCard .stockFooter a { display:inline-flex;align-items:center;gap:3px;min-height:44px;margin:0;font-size:12px;font-weight:600;color:#c3b9ff; }
 .stockCard svg:not(.stockFooter svg) { width:100%;height:32px; }
 @media(max-width:767px) { .stockGrid { grid-template-columns:repeat(2,minmax(0,1fr));gap:10px; } .stockCard { padding:12px;gap:10px; } .stockLogo { width:30px;height:30px;flex-basis:30px; } .stockLogo img { width:21px;height:21px; } .stockFooter { align-items:flex-start;flex-direction:column;gap:0; } }
+
+/* Single orbit position owner: canvas loop, not competing CSS animations. */
+.coreRing,.stockRing { position:absolute;inset:0;width:100%;height:100%;transform:none;animation:none;pointer-events:none; }
+.coreRing::before,.stockRing::before { inset:auto;left:50%;top:50%;width:min(58%,230px);height:220px;transform:translate(-50%,-50%); }
+.stockRing::before { width:calc(100% - 52px);max-width:348px;height:352px; }
+.coreScene [data-orbit] { animation:none!important;opacity:1!important;filter:none!important;position:absolute;left:50%!important;top:50%!important;z-index:5;overflow:visible; }
+.coreScene .coreRing { z-index:5; }.coreScene .stockRing { z-index:6; }
+.coreScene .coreRing span { width:34px;height:34px; }.coreScene .stockRing span { width:42px;height:42px; }
+.coreScene .coreRing img { width:23px;height:23px; }
+.stockCard .stockFooter { display:flex;flex-direction:column;align-items:stretch;gap:8px; }
+.stockCard .stockFooter a { width:100%;max-width:none;min-width:0;min-height:44px;box-sizing:border-box;white-space:nowrap;word-break:normal;overflow-wrap:normal;justify-content:center;gap:6px;padding:8px 12px;border:1px solid #a99bff44;border-radius:9px;background:#a99bff15;color:#d8d0ff; }
+.stockCard .stockFooter a svg { width:14px;height:14px;flex:0 0 14px; }
+.routeEndpoints .networkEmblem { width:56px;height:56px;display:grid;place-items:center;position:relative;isolation:isolate;border-radius:50%;border:1px solid #a99bff88;background:radial-gradient(circle,#7774cc44,#121b30 75%);box-shadow:0 0 22px #887aff33;overflow:hidden; }
+.routeEndpoints .destinationEmblem { border-color:#6fe9ff77;box-shadow:0 0 22px #60e8ff33; }
+.routeEndpoints .networkEmblem img { width:32px;height:32px;border-radius:50%;object-fit:contain; }
+.routeEndpoints .networkEmblem::after { content:"";position:absolute;inset:3px;border:1px solid #c5bcff33;border-radius:50%;pointer-events:none; }
+.routeEndpoints .endpointRoute path { stroke:#a99bff88;stroke-width:1.5; }
+@media(prefers-reduced-motion:reduce) { .coreScene [data-orbit] { animation:none!important; } }
