@@ -465,3 +465,13 @@
 @media(max-width:800px){.featureGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.featureGrid>.featureCard,.featureGrid>.featureCard:nth-child(-n+2){grid-column:span 1}.featureGrid>.featureCard:last-child{grid-column:1/-1}}
 @media(max-width:600px){.featureGrid{grid-template-columns:1fr}.featureGrid>.featureCard,.featureGrid>.featureCard:nth-child(-n+2){grid-column:1/-1}.featureCard{padding:18px}.featureCard h3{font-size:23px}.featureVisual{height:106px}.sectionHeading{gap:12px;margin-bottom:20px}.sectionHeading h2,.custodyIntro h2,.faqSection h2{font-size:clamp(29px,8vw,36px)}.section{padding-top:48px}.hero{padding-top:32px}.providerGrid>a{padding:12px}.providerGrid strong{font-size:14px}.providerGrid span{font-size:11px}.textLink{min-height:44px;display:inline-flex;align-items:center}.finalCta{margin-inline:auto;width:calc(100% - 32px);padding:36px 16px}.finalCta .primaryButton{width:auto;max-width:100%}}
 @media(prefers-reduced-motion:reduce){.featureCard *{animation:none!important}.featureCard,.providerGrid>a{transition:none!important}}
+
+.coreScene .stockRing span { width:40px;height:40px;padding:6px;box-sizing:border-box;background:radial-gradient(circle at 30% 20%,#30314b,#10182c 75%);box-shadow:0 0 15px #c69aff38; }
+.coreScene .stockRing span img { width:25px;height:25px;object-fit:contain;border-radius:50%; }
+.coreScene .coreRing span { background:radial-gradient(circle at 30% 20%,#263e56,#10182c 75%); }
+.coreScene .coreOrb::after { background:repeating-conic-gradient(from 30deg,transparent 0deg,#54eaff88 18deg,transparent 48deg,#e56aff77 65deg,transparent 90deg);filter:blur(11px);animation:coreSpin 11s linear infinite;mix-blend-mode:screen; }
+.coreScene .coreHalo { animation:liquidityHaloPulse 4s ease-in-out infinite; }
+@keyframes liquidityHaloPulse { 0%,100% { opacity:.65;transform:translate(-50%,-50%) scale(.95); } 50% { opacity:1;transform:translate(-50%,-50%) scale(1.12); } }
+.coreScene .coreRing::before { box-shadow:0 0 10px #72eaff18,inset 0 0 10px #72eaff18; }
+.coreScene .stockRing::before { box-shadow:0 0 12px #dba0ff20; }
+@media(prefers-reduced-motion:reduce){.coreScene .coreHalo,.coreScene .coreOrb::after{animation:none!important}}
