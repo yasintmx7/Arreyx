@@ -10,7 +10,7 @@ export default async function handler(req: ApiRequest, res: ServerResponse) { tr
     if (!['assets', 'price'].includes(resource)) requireStocksApproval();
     const assets = await stockRegistry();
     if (resource === 'assets') {
-        send(res, 200, { executionEnabled: process.env.NEXT_PUBLIC_ENABLE_STOCKS === 'true' && process.env.LIFI_RWA_APPROVED === 'true', assets: assets.map(asset => ({ id: asset.id, name: asset.tokenName, symbol: asset.tokenSymbol, deployments: asset.deployments })) });
+        send(res, 200, { executionEnabled: Boolean(process.env.LIFI_API_KEY), assets: assets.map(asset => ({ id: asset.id, name: asset.tokenName, symbol: asset.tokenSymbol, deployments: asset.deployments })) });
         return;
     }
     if (resource !== 'price')
