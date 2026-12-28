@@ -523,3 +523,22 @@
 }
 @media(pointer:coarse) { .chartHelp { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); } }
 @media(prefers-reduced-motion:reduce) { .compactRouteLine::after { animation:none; } }
+
+/* Explicit compositing clip for Safari's animated plasma layer. */
+.coreScene .coreOrb {
+  isolation:isolate;
+  overflow:hidden;
+  border-radius:50%;
+  -webkit-mask-image:-webkit-radial-gradient(white,black);
+  clip-path:circle(50% at 50% 50%);
+  transform-style:flat;
+}
+.coreScene .coreOrb::after {
+  border-radius:50%;
+  mix-blend-mode:normal;
+  -webkit-mask-image:radial-gradient(circle,#000 0%,#000 45%,transparent 70%);
+  mask-image:radial-gradient(circle,#000 0%,#000 45%,transparent 70%);
+}
+.coreScene .coreHalo {
+  background:radial-gradient(circle,#a775ff55 0%,#6b67ff22 43%,transparent 70%);
+}
