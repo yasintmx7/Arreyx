@@ -20,3 +20,15 @@
 .drawer .footer button{display:flex;width:100%;max-width:none;min-height:44px;height:auto;white-space:nowrap;padding:10px 16px;border-radius:10px;background:#25243c;color:#c7baff}
 .drawer .notice{font-size:12px;padding:8px 10px;border-radius:8px;background:#a797ff12;color:inherit;margin:0}
 @media(max-width:480px){.drawer .inner{padding:18px 16px 12px}.drawer .summary strong{font-size:30px}}
+
+.drawer .chainSummary{display:flex;flex-wrap:wrap;gap:6px;padding:10px;border-radius:12px;background:#8585b00d;max-height:100px;overflow:auto}
+.drawer .chainSummary:empty{display:none}
+.drawer .chainSummary button{display:flex;gap:5px;padding:5px 7px;font-size:11px;background:transparent;border:0}
+.drawer .chainSummary strong{font-size:12px}
+.drawer .row{background:#8585b00c;margin-bottom:6px;padding:10px;min-height:64px;border:1px solid #8585b014}
+.drawer .row:hover{background:#8585b019}
+.drawer .row small{overflow-wrap:anywhere}
+.drawer .value{flex-shrink:0}
+.drawer .tabs button:focus:not(:focus-visible){outline:none}
+.drawer .dust{margin:5px 0;font-size:12px}
+.drawer .notice{margin-bottom:8px}
