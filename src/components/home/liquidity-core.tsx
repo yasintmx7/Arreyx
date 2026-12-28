@@ -2,11 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { ArrowUpRight } from 'lucide-react';
 import styles from './home.module.css';
 
 type Asset = { id: string; name: string; symbol: string; deployments: { chainId: number; contractAddress: string }[] };
 type Price = { bid: number; ask: number; halted: boolean; at: string };
-const stockDomains: Record<string,string> = { AAPL:'apple.com', MSFT:'microsoft.com', NVDA:'nvidia.com', TSLA:'tesla.com', AMZN:'amazon.com', GOOGL:'abc.xyz', GOOG:'abc.xyz', META:'meta.com', CRM:'salesforce.com', CIEN:'ciena.com', ON:'onsemi.com', AMD:'amd.com', NFLX:'netflix.com', COIN:'coinbase.com' };
+const stockDomains: Record<string,string> = { AAPL:'apple.com', MSFT:'microsoft.com', NVDA:'nvidia.com', TSLA:'tesla.com', AMZN:'amazon.com', GOOGL:'abc.xyz', GOOG:'abc.xyz', META:'meta.com', P:'everpure.com', CRM:'salesforce.com', CIEN:'ciena.com', ON:'onsemi.com', AMD:'amd.com', NFLX:'netflix.com', COIN:'coinbase.com' };
 function StockLogo({asset}:{asset:Asset}) {
   const [failed,setFailed]=useState(false);
   const domain=stockDomains[asset.symbol.toUpperCase()];
@@ -99,7 +100,7 @@ function StockCard({asset}:{asset:Asset}) {
       const r=await fetch('/api/stocks?'+q,{signal:controller.signal});
       if(!r.ok)throw new Error('Price unavailable');
       const p:Price=await r.json();
-      if(!Number.isFinite(p.bid)||!Number.isFinite(p.ask)||p.bid<=0||p.ask<=0)throw new Error('Invalid price');
+      if(!Number.isFinite(p.bid)||!Number.isFinite(p.ask)||p.bid<=0||p.ask<=0||!Number.isFinite(Date.parse(p.at)))throw new Error('Invalid price');
       if(!controller.signal.aborted){setPrices(old=>[...old.filter(x=>x.at!==p.at),p].slice(-20));setFailed(false);}
     }catch{if(!controller.signal.aborted)setFailed(true);}};
     void load();const timer=setInterval(()=>{if(!document.hidden)void load();},60000);
@@ -108,7 +109,14 @@ function StockCard({asset}:{asset:Asset}) {
   const p=prices.at(-1);
   const values=prices.map(x=>(x.bid+x.ask)/2);
   const min=Math.min(...values),max=Math.max(...values);
-  return <article className={styles.stockCard}><small className={styles.stockIdentity}><StockLogo asset={asset}/>{asset.symbol}</small><h3>{asset.name}</h3><strong>{p&&!failed?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(p.bid):'—'}</strong><small>{failed?'Price unavailable':p?.halted?'Trading halted':p?'Issuer bid · '+p.at:'Loading issuer price'}</small>{values.length>1&&!failed?<svg viewBox="0 0 160 40" role="img" aria-label="Observed issuer midpoint prices"><polyline points={values.map((v,i)=>i*160/(values.length-1)+','+(35-(v-min)/Math.max(max-min,.000001)*30)).join(' ')} fill="none" stroke="#62e8f5" strokeWidth="2"/></svg>:<small>Awaiting price history</small>}<Link href="/stocks">View trade availability ↗</Link></article>;
+  const name=asset.name.replace(/\s*[•·-]\s*Robinhood Token\s*$/i,'');
+  const updated=p?new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',timeZone:'UTC',hour12:false}).format(new Date(p.at)):null;
+  return <article className={styles.stockCard}>
+    <div className={styles.stockIdentity}><span className={styles.stockLogo}><StockLogo asset={asset}/></span><div><h3>{asset.symbol}</h3><small title={name}>{name}</small></div></div>
+    <div className={styles.stockPrice}><strong>{p&&!failed?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(p.bid):'—'}</strong><small>{failed?'Unavailable':p?.halted?'Trading halted':p?'Issuer bid':'Loading price'}</small></div>
+    {values.length>1&&!failed&&<svg viewBox="0 0 160 40" role="img" aria-label="Observed issuer midpoint prices"><polyline points={values.map((v,i)=>i*160/(values.length-1)+','+(35-(v-min)/Math.max(max-min,.000001)*30)).join(' ')} fill="none" stroke="#62e8f5" strokeWidth="2"/></svg>}
+    <div className={styles.stockFooter}><small>{updated&&!failed?'Updated '+updated+' UTC':'Tokenized stock'}</small><Link href="/stocks" aria-label={'Explore '+asset.symbol+' trade availability'}>Trade <ArrowUpRight size={14}/></Link></div>
+  </article>;
 }
 export function CoreStocks({assets,status}:{assets:Asset[];status:string}) {
   return <div className={styles.stockSection}><div className={styles.stockGrid}>{assets.slice(0,4).map(asset=><StockCard key={asset.id} asset={asset}/>)}</div>{!assets.length&&<p role="status">{status==='loading'?'Loading verified stock tokens…':status==='error'?'Stock registry unavailable.':'No active stock tokens returned.'}</p>}<p>Stock tokens provide economic exposure, not direct ownership of shares or shareholder voting rights. Issuer, market, liquidity and smart contract risks apply. Trading depends on regional restrictions, wallet eligibility and provider availability. <Link href="/risk">Read risk disclosure.</Link></p></div>;
