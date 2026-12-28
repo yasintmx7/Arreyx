@@ -397,3 +397,19 @@
 @keyframes stockOrbit { 0%,100% { left:0%;top:50%;transform:translate(-50%,-50%);opacity:1; } 25% { left:50%;top:0%;transform:translate(-50%,-50%);opacity:1; } 50% { left:100%;top:50%;transform:translate(-50%,-50%);opacity:1; } 75% { left:50%;top:100%;transform:translate(-50%,-50%);opacity:1; } }
 @media(max-width:430px) { .coreRing { width:62%;height:105px; } .stockRing { width:82%;height:235px; } .coreRing span { width:34px;height:34px; } .stockRing span { width:42px;height:42px; } .stockRing span img { width:20px;height:20px; } }
 @media(prefers-reduced-motion:reduce) { .coreRing span,.stockRing span { animation:none!important; } .stockRing span:nth-child(1) { left:0;top:50%; } .stockRing span:nth-child(2) { left:50%;top:0; } .stockRing span:nth-child(3) { left:100%;top:50%; } .stockRing span:nth-child(4) { left:50%;top:100%; } }
+
+.stockGrid { gap:12px; }
+.stockCard { min-width:0; display:flex; flex-direction:column; gap:14px; padding:18px; border-radius:16px; background:linear-gradient(150deg,#151d30,#0e1422); border:1px solid #788bb52b; }
+.stockCard .stockIdentity { display:flex; align-items:center; gap:9px; min-width:0; }
+.stockIdentity > div { min-width:0; flex:1; }
+.stockLogo { width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:10px;background:#202b40; }
+.stockLogo img { width:24px;height:24px;object-fit:contain; }
+.stockCard .stockIdentity h3 { margin:0; font-size:14px;line-height:1.25; }
+.stockCard .stockIdentity small { display:block; overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:1.5;color:#aab5ca; }
+.stockPrice { display:flex;flex-direction:column;gap:4px; }
+.stockCard .stockPrice strong { font-size:clamp(21px,5vw,29px);line-height:1.2;letter-spacing:-.04em;font-variant-numeric:tabular-nums; }
+.stockCard .stockPrice small,.stockCard .stockFooter small { font-size:11px;line-height:1.4;color:#aab5ca; }
+.stockFooter { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px; margin-top:auto; padding-top:9px;border-top:1px solid #788bb522; }
+.stockCard .stockFooter a { display:inline-flex;align-items:center;gap:3px;min-height:44px;margin:0;font-size:12px;font-weight:600;color:#c3b9ff; }
+.stockCard svg:not(.stockFooter svg) { width:100%;height:32px; }
+@media(max-width:767px) { .stockGrid { grid-template-columns:repeat(2,minmax(0,1fr));gap:10px; } .stockCard { padding:12px;gap:10px; } .stockLogo { width:30px;height:30px;flex-basis:30px; } .stockLogo img { width:21px;height:21px; } .stockFooter { align-items:flex-start;flex-direction:column;gap:0; } }
