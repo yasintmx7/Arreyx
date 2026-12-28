@@ -23,7 +23,7 @@ export const docsPages: DocsPage[] = [
   {
     slug: '', title: 'ArreyX', group: 'Get started',
     description: 'Trade and manage onchain assets. Keep control.',
-    intro: 'ArreyX brings swaps, bridges, orders, liquidity, and wallet tools into one interface. Compare live routes, explore pools, and review your assets while your wallet stays in control of every transaction.',
+    intro: 'ArreyX brings swaps, bridges, orders, liquidity, and wallet tools into one interface. Compare live routes and review your assets while your wallet stays in control of every transaction.',
     note: 'ArreyX never asks for a recovery phrase or private key. Review the network, token contracts, recipient, and amounts in your wallet before signing.',
     sections: [
       { id: 'what-you-can-do', title: 'What you can do', table: { headers: ['Tool', 'Use it to'], rows: [

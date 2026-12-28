@@ -1,0 +1,20 @@
+.route-status-polished{position:relative;padding:24px;background:linear-gradient(130deg,color-mix(in srgb,var(--accent) 5%,var(--surface)),var(--surface) 65%);overflow:hidden}
+.route-status-polished .route-status-top{align-items:center;font-size:10px;font-weight:600;letter-spacing:.1em}
+.route-status-polished .route-state-pill{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid var(--border);border-radius:100px;background:var(--raised);font-weight:500}
+.route-state-pill i{width:5px;height:5px;border-radius:50%;background:var(--muted)}
+.route-status-polished[data-status=ready] .route-state-pill i,.route-status-polished[data-status=active] .route-state-pill i{background:var(--accent)}
+.route-status-polished[data-status=success] .route-state-pill i{background:var(--positive)}
+.route-status-polished[data-status=error] .route-state-pill i{background:var(--danger)}
+.route-status-polished .route-status-visual{margin:22px 0 14px;gap:16px}
+.route-status-polished .route-status-visual>.route-asset{display:flex;flex-direction:column;gap:9px;max-width:140px;min-width:70px;padding:14px 16px;border:1px solid var(--border);border-radius:12px;background:var(--raised)}
+.route-status-polished .route-asset small{font-size:9px;letter-spacing:.1em;color:var(--muted)}
+.route-status-polished .route-asset b{font-size:15px;font-weight:600;color:var(--text)}
+.route-status-polished>p{min-height:0;margin:0;font-size:12px;line-height:1.7}
+.route-status-polished .status-timeline{margin-top:20px;padding-top:18px;font-size:11px;gap:16px}
+.route-status-polished .status-timeline li{display:flex;align-items:center;gap:9px;padding:0;min-width:0}
+.route-status-polished .status-timeline li::before{display:none}
+.route-status-polished .status-timeline li>span{display:grid;place-items:center;flex:0 0 26px;height:26px;border:1px solid var(--border);border-radius:8px;font-size:10px;font-variant-numeric:tabular-nums}
+.route-status-polished .status-timeline li[data-active=true]>span{background:color-mix(in srgb,var(--accent) 12%,var(--surface));border-color:color-mix(in srgb,var(--accent) 45%,var(--border));color:var(--accent)}
+/* The widget keeps its own back, wallet and settings controls. */
+.live-shell .widget-wrap .MuiAppBar-root{display:flex}
+@media(max-width:450px){.route-status-polished{padding:18px}.route-status-polished .route-status-top{font-size:9px;gap:6px}.route-status-polished .route-status-visual{gap:8px}.route-status-polished .route-status-visual>.route-asset{padding:12px;min-width:65px;max-width:110px}.route-status-polished .route-asset b{font-size:13px}.route-status-polished .status-timeline{gap:10px;font-size:9px}.route-status-polished .status-timeline li{flex-direction:column;align-items:flex-start;gap:7px}}
