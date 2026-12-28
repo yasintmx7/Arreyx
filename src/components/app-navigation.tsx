@@ -2,9 +2,8 @@
 import Link from 'next/link';
 const links = [
   { href: '/swap', label: 'Swap & Bridge', key: 'swap' },
-  { href: '/pools', label: 'Pools', key: 'pools' },
-  { href: '/stocks', label: 'Stocks', key: 'stocks' },
   { href: '/portfolio', label: 'Portfolio', key: 'portfolio' },
+  { href: '/activity', label: 'Activity', key: 'activity' },
   { href: '/docs', label: 'Docs', key: 'docs' },
 ];
 export function AppNavigation({ active }: { active: string }) {
