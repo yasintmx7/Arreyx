@@ -1,6 +1,6 @@
-import { LiveExchange } from '@/components/live-exchange';
+import { ExchangePage } from '@/components/exchange-provider';
 import { pageMetadata } from '@/lib/page-metadata';
 
-export const metadata = pageMetadata('Swap', 'Compare live routes and exchange assets through a self-custodial interface.', '/swap');
+export const metadata = pageMetadata('Swap & Bridge', 'Exchange assets on the same network or bridge across supported chains.', '/swap');
 
-export default function SwapPage() { return <LiveExchange initialView="swap" />; }
+export default function SwapPage() { return <ExchangePage view="swap" />; }

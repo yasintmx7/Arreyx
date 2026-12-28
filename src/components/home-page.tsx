@@ -5,7 +5,7 @@ import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import localFont from 'next/font/local';
 import { useEffect, useRef, useState } from 'react';
-import { Activity, ArrowRight, ArrowUpRight, Check, ChevronDown, Droplets, Eye, GitBranch, Layers3, ListFilter, Menu, PieChart, ShieldCheck, Wallet, X } from 'lucide-react';
+import { Activity, ArrowRight, ArrowUpRight, Check, ChevronDown, Droplets, Eye, GitBranch, ListFilter, Menu, PieChart, ShieldCheck, Wallet, X } from 'lucide-react';
 import styles from './home/home.module.css';
 import { useHomeMotion } from './home/use-home-motion';
 
@@ -21,9 +21,7 @@ const networks = [
 ];
 
 const features = [
-  { key: 'swap', title: 'Swap', icon: ArrowRight, href: '/swap', copy: 'Find a route between the assets you want. Compare output and fees before you move.' },
-  { key: 'bridge', title: 'Bridge', icon: GitBranch, href: '/bridge', copy: 'Take your assets to another network. Follow the route from source to destination.' },
-  { key: 'pools', title: 'Pools', icon: Layers3, href: '/pools', copy: 'Explore liquidity, volume, and activity from live pool data.' },
+  { key: 'swap', title: 'Swap & Bridge', icon: ArrowRight, href: '/swap', copy: 'Find a route between the assets you want. Compare output and fees before you move.' },
   { key: 'portfolio', title: 'Portfolio', icon: PieChart, href: '/portfolio', copy: 'See indexed balances and available prices across supported networks.' },
   { key: 'orders', title: 'Orders', icon: ListFilter, href: '/orders', copy: 'Set a limit or spread execution over time with CoW Protocol.' },
   { key: 'liquidity', title: 'Liquidity', icon: Droplets, href: '/liquidity', copy: 'Create and manage full-range Uniswap V3 positions on Ethereum and Base.' },
@@ -91,7 +89,6 @@ function FeatureVisual({ kind }: { kind: string }) {
   return <div className={`${styles.featureVisual} ${styles[`visual_${kind}`]}`} aria-hidden="true">
     {kind === 'swap' && <><span className={styles.miniToken}><NetworkLogo file="ethereum" name="" size={23} /> ETH</span><span className={styles.swapArrows}><ArrowRight size={22} /><ArrowRight size={22} /></span><span className={styles.miniToken}><span className={styles.dollarToken}>$</span> USDC</span></>}
     {kind === 'bridge' && <><span className={styles.miniNetwork}><NetworkLogo file="ethereum" name="" size={26} /></span><svg viewBox="0 0 170 55" fill="none"><path d="M0 28H42Q56 28 56 14Q56 3 70 3H104Q118 3 118 17Q118 28 132 28H170" /><path d="M0 28H42Q56 28 56 41Q56 52 70 52H104Q118 52 118 39Q118 28 132 28H170" /></svg><span className={styles.miniNetwork}><NetworkLogo file="arbitrum" name="" size={26} /></span></>}
-    {kind === 'pools' && <div className={styles.poolBars}>{[0, 1, 2, 3, 4, 5, 6].map(item => <span key={item} />)}</div>}
     {kind === 'portfolio' && <><svg className={styles.portfolioOrbit} viewBox="0 0 90 90"><circle cx="45" cy="45" r="30" /><circle cx="45" cy="45" r="30" /><circle cx="45" cy="45" r="30" /></svg><div className={styles.portfolioLines}><i /><i /><i /></div></>}
     {kind === 'orders' && <><div className={styles.orderLines}><i /><i /><i /><i /></div><span className={styles.orderMarker}><Check size={14} /></span><span className={styles.orderLabel}>Your price. Your pace.</span></>}
     {kind === 'liquidity' && <><span className={styles.liquidityOrbit} /><span className={styles.liquidityOrbit} /><span className={styles.liquidityCore}><Droplets size={25} /></span></>}
@@ -154,7 +151,7 @@ export function HomePage() {
       <section id="networks" className={styles.networkSection} aria-label="Supported networks" data-motion><div className={`${styles.container} ${styles.networkHeading}`}><p>Across the networks you use</p><Link prefetch={false} href="/docs/networks">Explore coverage <ArrowUpRight size={14} /></Link></div><div className={styles.marquee}><div className={styles.marqueeTrack}>{[0, 1].map(copy => <div className={styles.marqueeGroup} key={copy} aria-hidden={copy === 1 ? true : undefined}>{networks.map(network => <span className={styles.networkItem} key={network.name}><NetworkLogo file={network.file} name="" size={25} /><span>{network.name}</span></span>)}</div>)}</div></div></section>
 
       <section id="market" ref={marketSection} className={`${styles.container} ${styles.section}`} aria-labelledby="market-title" data-reveal>
-        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>01 / LIVE MARKETS</p><h2 id="market-title">A pulse on liquidity.</h2><p>Real price and volume. A clearer view of the market.</p></div><Link prefetch={false} className={styles.textLink} href="/pools">Explore pools <ArrowUpRight size={17} /></Link></div>
+        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>01 / LIVE MARKETS</p><h2 id="market-title">A pulse on liquidity.</h2><p>Real price and volume. A clearer view of the market.</p></div><Link prefetch={false} className={styles.textLink} href="/swap">Open trading <ArrowUpRight size={17} /></Link></div>
         <div className={styles.marketPanel}>{chartVisible ? <MarketChart /> : <ChartPlaceholder />}</div>
       </section>
 
