@@ -14,8 +14,10 @@ let cached: {
     at: number;
     assets: StockAsset[];
 } | null = null;
-export function requireStocksApproval() { if (process.env.NEXT_PUBLIC_ENABLE_STOCKS !== 'true' || process.env.LIFI_RWA_APPROVED !== 'true')
-    throw new ApiError(404, 'Stocks are not enabled. LI.FI approval is required.'); }
+export function requireStocksApproval() {
+    // The owner enabled Stocks. Provider responses still determine route eligibility.
+    apiKey();
+}
 export async function stockRegistry() { if (cached && Date.now() - cached.at < 30000)
     return cached.assets; const body = await upstream<{
     assets: StockAsset[];

@@ -13,7 +13,7 @@ function declaration(file, name) { const source = ts.createSourceFile(file, fs.r
 function evaluate(code, name, context) { const js = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText; return vm.runInNewContext(`${js}\n${name}`, { exports: {}, ...context }); }
 const results = [];
 async function test(name, fn) { await fn(); results.push({ name, passed: true }); }
-async function response(handler, url, method = 'GET', body) { let raw = ''; const res = { statusCode: 200, setHeader() { }, end(value) { raw = value; } }; const req = { url, method, body, headers: { host: 'localhost' }, socket: { remoteAddress: 'test' } }; await handler(req, res); return { status: res.statusCode, body: JSON.parse(raw) }; }
+async function response(handler, url, method = 'GET', body) { let raw = ''; const res = { statusCode: 200, setHeader() { }, end(value) { raw = value; } }; const req = { url, method, body, headers: { host: 'localhost', 'x-vercel-ip-country': 'XX' }, socket: { remoteAddress: 'test' } }; await handler(req, res); return { status: res.statusCode, body: JSON.parse(raw) }; }
 (async () => {
     await test('Production API modules load with native Node ESM resolution', async () => {
         const directory = fs.mkdtempSync(path.join(tmpdir(), 'arreyx-api-runtime-'));
@@ -52,11 +52,12 @@ async function response(handler, url, method = 'GET', body) { let raw = ''; cons
         delete process.env.LIFI_RWA_APPROVED;
         delete process.env.LIFI_API_KEY;
         const stocks = fromRepo(path.join(repo, 'api/stocks.ts')).default, earn = fromRepo(path.join(repo, 'api/earn.ts')).default, proxy = fromRepo(path.join(repo, 'api/lifi/[...path].ts')).default;
-        await test('Stock execution remains gated without provider approval', async () => { assert.equal((await response(stocks, '/api/stocks?resource=trade')).status, 404); assert.equal((await response(proxy, '/api/lifi/quote')).status, 404); assert.equal(calls, 0); });
+        await test('Stock execution requires a configured provider key', async () => { assert.equal((await response(stocks, '/api/stocks?resource=trade')).status, 503); assert.equal((await response(proxy, '/api/lifi/quote')).status, 503); assert.equal(calls, 0); });
         await test('Earn missing private key returns an honest unavailable state', async () => { const r = await response(earn, '/api/earn?chainId=1'); assert.equal(r.status, 503); assert.match(r.body.message, /not configured/); assert.equal(calls, 0); });
         process.env.NEXT_PUBLIC_ENABLE_STOCKS = 'true';
         process.env.LIFI_RWA_APPROVED = 'true';
         process.env.LIFI_API_KEY = 'isolated-test-fixture';
+        process.env.STOCKS_ALLOWED_COUNTRIES = 'XX';
         const stockAddress = '0x0000000000000000000000000000000000000003';
         global.fetch = async (url) => { calls++; const body = String(url).includes('/assets') ? { assets: [{ id: 'fixture-id', tokenSymbol: 'TEST', tokenName: 'Test token fixture', status: 'ASSET_STATUS_ACTIVE', currentMultiplier: '2', deployments: [{ chainId: 4663, contractAddress: stockAddress }] }] } : { quotes: [{ bid: '10', ask: '12', isTradingHalt: false, generatedAt: '2026-12-27T00:00:00Z', deployments: [{ chainId: 4663, contractAddress: stockAddress }] }] }; return { ok: true, status: 200, text: async () => JSON.stringify(body) }; };
         await test('Stock prices match verified chain/address identity and apply issuer multiplier', async () => { const r = await response(stocks, `/api/stocks?resource=price&id=fixture-id&chainId=4663&address=${stockAddress}`); assert.equal(r.status, 200); assert.equal(r.body.bid, 20); assert.equal(r.body.ask, 24); const wrong = await response(stocks, `/api/stocks?resource=price&id=fixture-id&chainId=1&address=${stockAddress}`); assert.equal(wrong.status, 400); });
