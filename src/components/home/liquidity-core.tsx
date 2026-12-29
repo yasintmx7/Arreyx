@@ -128,7 +128,7 @@ function StockCard({asset, live}:{asset:Asset; live:boolean}) {
     <div className={styles.stockIdentity}><span className={styles.stockLogo}><StockLogo asset={asset}/></span><div><h3>{asset.symbol}</h3><small title={name}>{name}</small></div></div>
     <div className={styles.stockPrice}><strong>{live&&p&&!failed?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(p.bid):'—'}</strong><small>{!live?'Live price unavailable':failed?'Unavailable':p?.halted?'Trading halted':p?'Issuer bid':'Loading price'}</small></div>
     {values.length>1&&!failed&&<svg viewBox="0 0 160 40" role="img" aria-label="Observed issuer midpoint prices"><polyline points={values.map((v,i)=>i*160/(values.length-1)+','+(35-(v-min)/Math.max(max-min,.000001)*30)).join(' ')} fill="none" stroke="#62e8f5" strokeWidth="2"/></svg>}
-    <div className={styles.stockFooter}><small>{updated&&!failed?'Updated '+updated+' UTC':'Stock token'}</small><Link href="/stocks" aria-label={'Explore stock tokens including '+asset.symbol}>Explore <ArrowUpRight size={14}/></Link></div>
+    <div className={styles.stockFooter}><small>{updated&&!failed?'Updated '+updated+' UTC':'Stock token'}</small><Link href={`/stocks?asset=${encodeURIComponent(asset.id)}&chain=${asset.deployments[0].chainId}&address=${encodeURIComponent(asset.deployments[0].contractAddress)}`} aria-label={'Explore stock tokens including '+asset.symbol}>Explore <ArrowUpRight size={14}/></Link></div>
   </article>;
 }
 export function CoreStocks({assets,status}:{assets:Asset[];status:string}) {

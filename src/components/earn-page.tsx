@@ -33,7 +33,7 @@ export function EarnPage() {
     const [error, setError] = useState('');
     const [refresh, setRefresh] = useState(0);
     const [selected, setSelected] = useState<Vault | null>(null);
-    useEffect(() => { const controller = new AbortController(); const frame = requestAnimationFrame(() => { setStatus('loading'); setVaults([]); setSelected(null); fetch(`/api/earn?chainId=${chain}`, { signal: controller.signal }).then(async (response) => { const body = await response.json(); if (!response.ok)
+    useEffect(() => { const controller = new AbortController(); const frame = requestAnimationFrame(() => { setStatus('loading'); setVaults([]); setSelected(null); fetch(`/api/earn?chainId=${chain}`, { signal: controller.signal }).then(async (response) => { const body = await response.json().catch(() => { throw Error("Provider data is unavailable. Please try again later."); }); if (!response.ok)
         throw Error(body.message ?? 'Earn data is unavailable.'); if (!Array.isArray(body.data))
         throw Error('Vault data is unavailable.'); if (!controller.signal.aborted) {
         setVaults(body.data);

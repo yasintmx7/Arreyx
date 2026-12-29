@@ -38,9 +38,37 @@ export function LiveExchange({ initialView, providerControl }: { initialView?: V
     const onDisconnected = ({ chainType }: { chainType: string }) => setAccounts(previous => ({ ...previous, [chainType === 'SVM' ? 'solana' : 'evm']: null }));
     walletManagementEvents.on(WalletManagementEvent.WalletConnected, onConnected);
     walletManagementEvents.on(WalletManagementEvent.WalletDisconnected, onDisconnected);
-    const injected = (window as Window & { ethereum?: { request: (args: { method: string }) => Promise<unknown> } }).ethereum;
-    injected?.request({ method: 'eth_accounts' }).then(value => { if (Array.isArray(value) && typeof value[0] === 'string') setAccounts(previous => ({ ...previous, evm: previous.evm ?? value[0] })); }).catch(() => {});
-    return () => { walletManagementEvents.off(WalletManagementEvent.WalletConnected, onConnected); walletManagementEvents.off(WalletManagementEvent.WalletDisconnected, onDisconnected); };
+    const injected = (window as Window & { ethereum?: { request: (args: { method: string }) => Promise<unknown>; on?: (event: string, cb: (...args: unknown[]) => void) => void; removeListener?: (event: string, cb: (...args: unknown[]) => void) => void } }).ethereum;
+    let active = true;
+    let injectedAccount: string | null = null;
+    let revision = 0;
+    const accountsChanged = (...args: unknown[]) => {
+      revision++;
+      const next = Array.isArray(args[0]) && typeof args[0][0] === 'string' ? args[0][0] : null;
+      const previous = injectedAccount;
+      injectedAccount = next;
+      if (!active) return;
+      setAccounts(current => {
+        if (current.evm && current.evm.toLowerCase() !== previous?.toLowerCase()) return current;
+        return { ...current, evm: next };
+      });
+    };
+    const disconnected = () => accountsChanged([]);
+    injected?.on?.('accountsChanged', accountsChanged);
+    injected?.on?.('disconnect', disconnected);
+    const initialRevision = revision;
+    injected?.request({ method: 'eth_accounts' }).then(value => {
+      if (!active || revision !== initialRevision || !Array.isArray(value)) return;
+      injectedAccount = typeof value[0] === 'string' ? value[0] : null;
+      if (injectedAccount) setAccounts(current => ({ ...current, evm: current.evm ?? injectedAccount }));
+    }).catch(() => {});
+    return () => {
+      active = false;
+      injected?.removeListener?.('accountsChanged', accountsChanged);
+      injected?.removeListener?.('disconnect', disconnected);
+      walletManagementEvents.off(WalletManagementEvent.WalletConnected, onConnected);
+      walletManagementEvents.off(WalletManagementEvent.WalletDisconnected, onDisconnected);
+    }; 
   }, []);
   useEffect(() => {
     const onField = (data: FormFieldChanged) => {
