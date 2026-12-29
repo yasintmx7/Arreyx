@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+const read = p => readFileSync(p, 'utf8');
+assert.equal(existsSync('src/app/portfolio/page.tsx'), false);
+assert.doesNotMatch(read('src/components/app-navigation.tsx'), /href:\s*['"]\/portfolio/);
+assert.doesNotMatch(read('src/app/sitemap.ts'), /['"]\/portfolio['"]/);
+assert.doesNotMatch(read('src/lib/docs-content.ts'), /slug:\s*['"]portfolio['"]/);
+assert.ok(JSON.parse(read('vercel.json')).redirects.some(r => r.source === '/portfolio' && r.destination === '/swap'));
+assert.match(read('public/_redirects'), /^\/portfolio \/swap 308$/m);
+console.log('Removed Portfolio route and links remain absent.');

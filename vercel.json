@@ -6,6 +6,16 @@
   "cleanUrls": true,
   "redirects": [
     {
+      "source": "/docs/portfolio",
+      "destination": "/docs",
+      "permanent": true
+    },
+    {
+      "source": "/portfolio",
+      "destination": "/swap",
+      "permanent": true
+    },
+    {
       "source": "/app",
       "destination": "/swap",
       "permanent": true
