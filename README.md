@@ -40,3 +40,9 @@ Safety requests live GoPlus fields and can inspect and revoke an exact ERC-20 to
 Public RPCs are used unless dedicated `NEXT_PUBLIC_RPC_*` endpoints are configured. WalletConnect support is enabled by `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`. Apply origin restrictions and quotas at the RPC provider. Always review token contracts, network, recipient, approvals, minimum received, pool price, and wallet transaction details before signing.
 
 Sources: [LI.FI Widget](https://docs.li.fi/widget/overview), [CoW Swap Widget](https://www.npmjs.com/package/@cowprotocol/widget-react), [Uniswap V3 SDK](https://docs.uniswap.org/sdk/v3/overview), [GeckoTerminal API](https://apiguide.geckoterminal.com/), [GoPlus](https://docs.gopluslabs.io/), and [Blockscout API](https://docs.blockscout.com/devs/apis/rest).
+
+### Earn provider setup
+
+The Earn directory is a server-side integration. Configure a valid, Earn-enabled `LIFI_API_KEY` in **each** hosting project's server environment (Vercel and Cloudflare Pages separately). Do not expose the key in a browser variable or commit it. `LIFI_EARN_APY_UNIT` must be set to the provider-confirmed unit; leave it unset if the unit is unknown. Verify `GET /api/earn?chainId=1` on that deployment. An HTTP 401/403 means provider authentication needs attention, and a 503 can indicate missing configuration.
+
+A successful directory request does not imply a deposit is executable. The app restricts execution to the verified Ethereum sUSDS contract, and requires a transactional, unflagged provider record with the matching vault LP token. Flagged or ineligible vaults remain discovery-only. No yield, TVL, or route is invented on failure.
