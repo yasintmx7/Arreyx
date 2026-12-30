@@ -9,10 +9,16 @@ async function check(base,path,validate) {
   } catch(e) { failures.push(base+path+' '+e.message); console.error('FAIL',failures.at(-1)); }
 }
 for (const base of targets) {
-  for (const path of ['/', '/swap', '/stocks', '/earn', '/docs/status']) {
+  for (const path of ['/', '/swap', '/earn', '/docs/status']) {
     await check(base,path,async r=>{if (!(r.headers.get('content-type')||'').includes('text/html')) throw Error('Expected HTML');});
   }
-  await check(base,'/api/stocks?resource=assets',async r=>{const body=await r.json();if(!Array.isArray(body.assets)||!body.assets.length)throw Error('Empty stock registry');});
+  for (const path of ['/stocks', '/api/stocks', '/api/base-stocks', '/api/stock-quotes']) {
+    try {
+      const r = await fetch(base+path,{signal:AbortSignal.timeout(25000),redirect:'manual'});
+      if (![404,410].includes(r.status)) throw Error('Removed route returned HTTP '+r.status);
+      console.log('PASS',base+path,'removed');
+    } catch(e) { failures.push(base+path+' '+e.message); console.error('FAIL',failures.at(-1)); }
+  }
   await check(base,'/api/earn?chainId=1',async r=>{const body=await r.json();if(!Array.isArray(body.data))throw Error('Invalid vault response');});
 }
 if(failures.length) process.exitCode=1;

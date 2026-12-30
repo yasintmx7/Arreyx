@@ -4,7 +4,7 @@ The existing Next.js/React/TypeScript application and provider widgets remain in
 
 ## Provider coverage
 
-Swap and Bridge use LI.FI's live `/v1/chains` catalog and the widget's live token catalog. Mainnet EVM and Solana chains are exposed through the installed providers. Pools intersects that catalog with GeckoTerminal's network catalog; a LI.FI listing alone does not enable a Pools network. Portfolio remains limited to the five configured Blockscout indexers. Direct liquidity remains Uniswap V3 on Ethereum and Base.
+Swap and Bridge use LI.FI's live `/v1/chains` catalog and the widget's live token catalog. Mainnet EVM and Solana chains are exposed through the installed providers. Pools intersects that catalog with GeckoTerminal's network catalog; a LI.FI listing alone does not enable a Pools network. Direct liquidity remains Uniswap V3 on Ethereum and Base.
 
 Verified live catalog entries on 2026-12-27:
 
@@ -37,23 +37,8 @@ The Earn endpoint returned `401 Missing x-lifi-api-key header` during live verif
 
 The published Earn OpenAPI and installed SDK disagree on APY units. APY stays unavailable by default. After confirming the authenticated response contract, set private `LIFI_EARN_APY_UNIT` to `fraction` or `percent` as appropriate. Do not guess or automatically infer a unit from the magnitude. See [Earn overview](https://docs.li.fi/earn/overview), [Composer overview](https://docs.li.fi/composer/overview), and [Earn OpenAPI](https://docs.li.fi/earn-openapi.yaml).
 
-## Stocks: off until owner confirms LI.FI approval
-
-No environment flags have been enabled. The navigation entry is hidden, `/stocks` renders a disabled state, and both Stocks API boundaries reject requests without approval. Do not activate these gates until the owner explicitly confirms LI.FI integrator/asset/jurisdiction approval:
-
-- `NEXT_PUBLIC_ENABLE_STOCKS=true` requires a new frontend build.
-- Private `LIFI_RWA_APPROVED=true` enables the server boundary.
-- Private `LIFI_API_KEY` is required for routed requests.
-
-The gated implementation uses the issuer registry's chain and full contract address as identity, never ticker matching. Prices are matched to the same deployment and adjusted by the issuer multiplier. The chart contains actual price observations collected during the session; it does not invent historical candles. Buying/selling reuses the LI.FI widget through a restricted server proxy with the real connected recipient. Provider eligibility errors are passed through. A stock-token bridge must be returned as a real executable route; availability is not inferred from shared symbols or token names.
-
-The proxy restricts upstream hosts/endpoints and uses a per-instance request limit. It does not perform KYC, create issuer permissions, or grant eligibility. Before enabling, verify real approved routes and hosting-level rate controls with LI.FI. Tokens do not grant actual shareholder rights.
-
-- [LI.FI tokenized-asset eligibility and integrator policy](https://docs.li.fi/introduction/use-cases/tokenized-assets)
-- [Issuer stock-token APIs and multiplier semantics](https://docs.robinhood.com/chain/stock-token-apis/)
-
 ## Validation
 
-Run `npm test`, `npm run lint`, `npm run typecheck`, and `npm run build`. Regression tests use clearly isolated fixtures, never real funds or private credentials. The static app exports 33 routes, including the unavailable/gated pages. Browser checks covered mobile/desktop layouts, search, menus, portfolio privacy/filtering, and reduced motion.
+Run `npm test`, `npm run lint`, `npm run typecheck`, and `npm run build`. Regression tests use clearly isolated fixtures, never real funds or private credentials. Browser checks cover mobile/desktop layouts, navigation, and reduced motion.
 
 Not verified: real wallet signing/approvals, live deposits/removals, bridge settlement/recovery, real order placement, authenticated Earn responses/APY semantics, LI.FI-approved RWA execution, physical mobile-device performance, or legal adequacy. Operator/contact details in the legal documents require owner-supplied information; no identity was invented.

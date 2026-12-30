@@ -58,8 +58,3 @@ export async function jsonBody(req: ApiRequest): Promise<Record<string, unknown>
 }
 export function apiKey() { const key = process.env.LIFI_API_KEY; if (!key)
     throw new ApiError(503, 'This provider connection is not configured yet.'); return key; }
-export function requireStockRegion(req: ApiRequest) {
-    const allowed = (process.env.STOCKS_ALLOWED_COUNTRIES ?? '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
-    const country = String(req.headers['x-vercel-ip-country'] ?? '').toUpperCase();
-    if (!country || !allowed.includes(country)) throw new ApiError(403, 'Stock trading is unavailable in this region or regional access is not configured.');
-}
