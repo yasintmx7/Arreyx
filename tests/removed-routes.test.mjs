@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 const read = p => readFileSync(p, 'utf8');
 assert.equal(existsSync('src/app/portfolio/page.tsx'), false);
+assert.equal(existsSync('src/components/portfolio-page.tsx'), false);
+assert.equal(existsSync('src/components/portfolio-allocation.tsx'), false);
 assert.doesNotMatch(read('src/components/app-navigation.tsx'), /href:\s*['"]\/portfolio/);
 assert.doesNotMatch(read('src/app/sitemap.ts'), /['"]\/portfolio['"]/);
 assert.doesNotMatch(read('src/lib/docs-content.ts'), /slug:\s*['"]portfolio['"]/);

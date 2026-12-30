@@ -1,5 +1,6 @@
 'use client';
 import { AppMotion } from './app-motion';
+import { WalletHeaderControl } from './wallet-header-control';
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -79,7 +80,7 @@ export function DocsShell({ items, children }: { items: DocsIndexItem[]; childre
     <header className="docs-header"><div className="docs-header-inner">
       <Link className="docs-brand" href="/docs" aria-label="ArreyX documentation home"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 33 18 5h8L10 33zm20 0 6-11 11 11zM27 5h12L28 17z" fill="currentColor" /></svg><strong>Arrey<span>X</span></strong><span className="docs-brand-label">docs</span></Link>
       <button className="docs-search-trigger" onClick={openSearch} aria-label="Search documentation"><Search size={17} /><span>Search documentation...</span><kbd>Ctrl K</kbd></button>
-      <nav className="docs-header-links" aria-label="Documentation links"><a className="docs-github" href="https://github.com/yasintmx7/Arreyx" target="_blank" rel="noopener noreferrer"><GitBranch size={17} /><span>GitHub</span></a><button className="docs-theme-toggle" onClick={toggleTheme} aria-label={`Switch docs to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? <Sun size={18} /> : <Moon size={18} />}</button><Link className="docs-open-app" href="/swap">Open app <ArrowUpRight size={15} /></Link></nav>
+      <nav className="docs-header-links" aria-label="Documentation links"><WalletHeaderControl connectedOnly /><a className="docs-github" href="https://github.com/yasintmx7/Arreyx" target="_blank" rel="noopener noreferrer"><GitBranch size={17} /><span>GitHub</span></a><button className="docs-theme-toggle" onClick={toggleTheme} aria-label={`Switch docs to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? <Sun size={18} /> : <Moon size={18} />}</button><Link className="docs-open-app" href="/swap">Open app <ArrowUpRight size={15} /></Link></nav>
     </div></header>
 
     <div className="docs-mobile-bar"><button ref={menuTrigger} onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="docs-navigation">{menuOpen ? <X size={18} /> : <Menu size={18} />}<span>{page.title}</span><ChevronRight size={14} /></button><button onClick={openSearch} aria-label="Search documentation"><Search size={18} /></button></div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type Eip1193Provider = {
   request<T = unknown>(request: { method: string; params?: unknown[] | object }): Promise<T>;
@@ -16,15 +16,19 @@ export function useEvmWallet() {
   const [account, setAccount] = useState<string | null>(null);
   const [chainId, setChainId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const revision = useRef(0);
+  const invalidate = useCallback(() => { revision.current++; }, []);
 
   const refresh = useCallback(async () => {
     const provider = injectedProvider();
     if (!provider) { setAccount(null); setChainId(null); return; }
+    const captured = revision.current;
     const [accounts, chain] = await Promise.all([
       provider.request<string[]>({ method: 'eth_accounts' }),
       provider.request<string>({ method: 'eth_chainId' }),
     ]);
-    setAccount(accounts[0] ?? null);
+    if (captured !== revision.current) return;
+    setAccount(Array.isArray(accounts) ? accounts[0] ?? null : null);
     setChainId(Number.parseInt(chain, 16));
   }, []);
 
@@ -32,12 +36,14 @@ export function useEvmWallet() {
     const frame = requestAnimationFrame(() => { refresh().catch(() => {}); });
     const provider = injectedProvider();
     if (!provider?.on) return () => cancelAnimationFrame(frame);
-    const accountsChanged = (...args: unknown[]) => setAccount(Array.isArray(args[0]) && typeof args[0][0] === 'string' ? args[0][0] : null);
-    const chainChanged = (...args: unknown[]) => setChainId(typeof args[0] === 'string' ? Number.parseInt(args[0], 16) : null);
+    const accountsChanged = (...args: unknown[]) => { invalidate(); setAccount(Array.isArray(args[0]) && typeof args[0][0] === 'string' ? args[0][0] : null); };
+    const chainChanged = (...args: unknown[]) => { invalidate(); setChainId(typeof args[0] === 'string' ? Number.parseInt(args[0], 16) : null); };
+    const disconnected = () => { invalidate(); setAccount(null); setChainId(null); };
     provider.on('accountsChanged', accountsChanged);
     provider.on('chainChanged', chainChanged);
-    return () => { cancelAnimationFrame(frame); provider.removeListener?.('accountsChanged', accountsChanged); provider.removeListener?.('chainChanged', chainChanged); };
-  }, [refresh]);
+    provider.on('disconnect', disconnected);
+    return () => { invalidate(); cancelAnimationFrame(frame); provider.removeListener?.('accountsChanged', accountsChanged); provider.removeListener?.('chainChanged', chainChanged); provider.removeListener?.('disconnect', disconnected); };
+  }, [refresh, invalidate]);
 
   const connect = useCallback(async () => {
     const provider = injectedProvider();
@@ -45,15 +51,13 @@ export function useEvmWallet() {
     try {
       setError(null);
       const accounts = await provider.request<string[]>({ method: 'eth_requestAccounts' });
-      const chain = await provider.request<string>({ method: 'eth_chainId' });
-      setAccount(accounts[0] ?? null);
-      setChainId(Number.parseInt(chain, 16));
+      await refresh();
       return accounts[0] ?? null;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Wallet connection was rejected.');
       return null;
     }
-  }, []);
+  }, [refresh]);
 
   const switchChain = useCallback(async (nextChainId: number) => {
     const provider = injectedProvider();

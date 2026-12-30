@@ -11,6 +11,7 @@ import { WalletManagementEvent, walletManagementEvents } from '@lifi/wallet-mana
 import { Activity, Moon, ShieldCheck, Sun, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { WalletBalances } from './wallet-balances';
+import { WalletHeaderControl } from './wallet-header-control';
 import { AppNavigation } from './app-navigation';
 import { configuredRpcUrls, walletConnectProjectId } from '@/lib/network-config';
 import { DirectActivity } from './direct-activity';
@@ -117,15 +118,25 @@ export function LiveExchange({ initialView, providerControl }: { initialView?: V
   }), [theme, widgetDefaults,chainCatalog.chains]);
   function toggleTheme() { const next = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('arreyx-theme', next); setTheme(next); }
   function openWallet() {
-    const button = Array.from(widgetRef.current?.querySelectorAll('button') ?? []).find(item => /connect wallet|0x[a-f\d]{4}/i.test(item.textContent ?? '') && !item.closest('[data-arrey-wallet]'));
-    button?.click();
+    const button = Array.from(widgetRef.current?.querySelectorAll('button') ?? []).find(item => {
+      const label = `${item.textContent ?? ''} ${item.getAttribute('aria-label') ?? ''}`;
+      return !item.disabled && (/connect wallet|0x[a-f\d]{4}/i.test(label) || [accounts.evm, accounts.solana].some(address => address && label.includes(address.slice(0, 4)) && label.includes(address.slice(-4))));
+    });
+    if (!button) return false;
+    button.click();
+    return true;
   }
   useEffect(() => {
     if (!hydrated || new URLSearchParams(window.location.search).get('connect') !== '1') return;
-    const observer = new MutationObserver(() => {
+    const tryConnect = () => {
       const button = Array.from(widgetRef.current?.querySelectorAll('button') ?? []).find(item => /connect wallet/i.test(item.textContent ?? ''));
-      if (button) { observer.disconnect(); button.click(); window.history.replaceState({}, '', '/swap'); }
-    });
+      if (!button) return false;
+      button.click();
+      const url = new URL(window.location.href); url.searchParams.delete('connect'); window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+      return true;
+    };
+    if (tryConnect()) return;
+    const observer = new MutationObserver(() => { if (tryConnect()) observer.disconnect(); });
     if (widgetRef.current) observer.observe(widgetRef.current, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [hydrated]);
@@ -143,7 +154,6 @@ export function LiveExchange({ initialView, providerControl }: { initialView?: V
     if (widgetRef.current) observer.observe(widgetRef.current, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [connected, hydrated, view]);
-  const activeAccount = view === 'activity' ? accounts.evm ?? accounts.solana : chartTokens.fromChain === 1151111081099710 ? accounts.solana : accounts.evm;
   const safetyNetworks = [1, 8453, 42161, 56, 137];
   const canScanSource = safetyNetworks.includes(chartTokens.fromChain) && chartTokens.fromToken !== '0x0000000000000000000000000000000000000000';
   const safetyHref = `/safety?network=${chartTokens.fromChain}&token=${encodeURIComponent(chartTokens.fromToken)}`;
@@ -151,7 +161,7 @@ export function LiveExchange({ initialView, providerControl }: { initialView?: V
   const subtitle = 'Review real transactions for your connected wallet.';
   const source = 'Local receipts and transaction history';
   const widget = hydrated ? <LiFiWidget key={`${view}-${widgetDefaults.fromChain}-${widgetDefaults.toChain}-${widgetDefaults.fromToken}-${widgetDefaults.toToken}`} integrator="ArreyX" config={config} /> : <Skeleton label="Loading live exchange" />;
-  return <div className="app-shell live-shell"><AppMotion /><a className="skip-link" href="#main-content">Skip to content</a><header className="header"><Link className="brand" href="/" aria-label="ArreyX home"><span className="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 33 18 5h8L10 33zm20 0 6-11 11 11zM27 5h12L28 17z" fill="currentColor" /></svg></span>Arrey<span className="brand-x">X</span></Link><AppNavigation active={view} /><div className="header-actions"><button className={`wallet-button${activeAccount ? ' connected' : ''}`} data-arrey-wallet aria-label={activeAccount ? `Wallet ${activeAccount.slice(0, 6)}…${activeAccount.slice(-4)}` : 'Connect wallet'} onClick={openWallet}><Wallet size={16} /><span>{activeAccount ? `${activeAccount.slice(0, 6)}…${activeAccount.slice(-4)}` : 'Connect wallet'}</span></button><button className="theme-toggle" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button></div></header>
+  return <div className="app-shell live-shell"><AppMotion /><a className="skip-link" href="#main-content">Skip to content</a><header className="header"><Link className="brand" href="/" aria-label="ArreyX home"><span className="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 33 18 5h8L10 33zm20 0 6-11 11 11zM27 5h12L28 17z" fill="currentColor" /></svg></span>Arrey<span className="brand-x">X</span></Link><AppNavigation active={view} /><div className="header-actions"><WalletHeaderControl accounts={accounts} preferred={view !== 'activity' && chartTokens.fromChain === 1151111081099710 ? 'solana' : 'evm'} onConnect={openWallet} onManage={openWallet} /><button className="theme-toggle" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button></div></header>
     <main id="main-content" className="live-main"><div className="page-heading"><div><h1>{title}</h1>{view === 'activity' && <p>{subtitle}</p>}</div></div>{view === 'activity' && <ProductContext source={source} />}{providerControl}{view === 'activity' ? <div className="activity-view"><DirectActivity />{!connected && <section className="activity-connect"><span className="activity-connect-icon"><Activity size={24} /></span><h2>Connect to view LI.FI activity</h2><p>Your completed and in-progress LI.FI transactions appear here after you connect the wallet that created them.</p><button className="home-primary" onClick={openWallet}><Wallet size={17} /> Connect wallet</button></section>}<div className={`widget-wrap activity-widget${connected ? '' : ' activity-widget-hidden'}`} aria-hidden={!connected} ref={widgetRef}>{widget}</div></div> : <><div className="swap-market-layout"><div className="widget-column"><div className="widget-wrap" ref={widgetRef}>{widget}</div><WalletBalances key={chartTokens.fromChain} accounts={accounts} selection={chartTokens} /><div className="trade-actions"><Link href="/activity"><Activity size={14} /> Transaction activity</Link>{canScanSource && <Link href={safetyHref}><ShieldCheck size={14} /> Scan source token</Link>}</div></div><RouteStatus bridge={view === 'bridge'} /></div></>}</main>
     <footer><span>© {new Date().getFullYear()} ArreyX</span><span className="tool-footer-links"><Link href="/terms">Terms</Link><Link href="/privacy">Privacy</Link><Link href="/risk">Risk</Link><Link href="/docs">Docs</Link><Link href="/support">Support</Link></span></footer></div>;
 }
