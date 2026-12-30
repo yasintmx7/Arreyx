@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import './app-design.css';
+import './forest-design.css';
 import { WalletSessionProvider } from '@/components/wallet-session';
 export const metadata: Metadata = {
   metadataBase: new URL('https://arreyx.vercel.app'),
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/' },
   manifest: '/manifest.webmanifest',
   category: 'finance',
-  icons: { icon: '/favicon.svg?v=purple' },
+  icons: { icon: '/favicon.svg?v=forest' },
   openGraph: { title: 'ArreyX — Trade and manage onchain assets', description: 'A focused, self-custodial interface for live on-chain markets.', url: '/', siteName: 'ArreyX', type: 'website' },
   twitter: { card: 'summary', title: 'ArreyX — Trade and manage onchain assets', description: 'A focused, self-custodial interface for live on-chain markets.' },
 };

@@ -103,18 +103,28 @@ export function LiveExchange({ initialView, providerControl }: { initialView?: V
     return () => cancelAnimationFrame(frame);
   }, [view, chainCatalog.chains]);
   useEffect(() => { const frame = requestAnimationFrame(() => { const saved = localStorage.getItem('arreyx-theme'); setTheme(saved === 'light' || saved === 'dark' ? saved : window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); }); return () => cancelAnimationFrame(frame); }, []);
-  useEffect(() => { document.documentElement.dataset.theme = theme; document.documentElement.style.colorScheme = theme; }, [theme]);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.style.colorScheme = theme;
+    // The LI.FI MUI provider uses a class-based colour scheme and persists its own
+    // mode. Keep it aligned with the app when appearance changes, without remounting
+    // the widget (which would reset the current form or route).
+    root.classList.toggle('dark', theme === 'dark');
+    root.classList.toggle('light', theme === 'light');
+    try { localStorage.setItem('li.fi-widget-mode', theme); } catch { /* theme remains usable */ }
+  }, [theme]);
   const config = useMemo<WidgetConfig>(() => ({
     integrator: 'ArreyX', appearance: theme, variant: 'wide', mode: 'default',
     defaultUI: { layout: 'cards', transactionDetailsExpanded: true },
-    hiddenUI: { chainSidebar: true },
+    hiddenUI: { chainSidebar: true, appearance: true },
     fromChain: widgetDefaults.fromChain, toChain: widgetDefaults.toChain,
     fromToken: widgetDefaults.fromToken,
     toToken: widgetDefaults.toToken,
     providers: [EthereumProvider({ walletConnect: walletConnectProjectId ? { projectId: walletConnectProjectId } : false }), SolanaProvider()],
     chains:chainCatalog.chains.length?{allow:chainCatalog.chains.filter(c=>c.mainnet!==false&&(c.chainType==='EVM'||c.chainType==='SVM')).map(c=>c.id)}:undefined,
     sdkConfig: { rpcUrls: configuredRpcUrls },
-    theme: { container: { minWidth: 0, boxSizing: 'border-box', border: '1px solid var(--border)', borderRadius: '16px', boxShadow: 'none' }, routesContainer: { borderRadius: '16px', boxShadow: 'none' }, colorSchemes: { dark: { palette: { primary: { main: '#a397ff' }, background: { default: '#101723', paper: '#172131' }, text: { primary: '#f4f5f7', secondary: '#aab2bf' } } }, light: { palette: { primary: { main: '#4559dc' }, background: { default: '#ffffff', paper: '#f5f7fb' }, text: { primary: '#1b2333', secondary: '#626d80' } } } } },
+    theme: { container: { minWidth: 0, boxSizing: 'border-box', border: '1px solid var(--border)', borderRadius: '12px', boxShadow: 'none' }, routesContainer: { borderRadius: '12px', boxShadow: 'none' }, typography: { fontFamily: 'ArreyBody, Arial, sans-serif' }, colorSchemes: { dark: { palette: { primary: { main: '#c4ed87' }, secondary: { main: '#85a784' }, background: { default: '#17251d', paper: '#202f25' }, text: { primary: '#f2f6ee', secondary: '#b2c0b0' } } }, light: { palette: { primary: { main: '#276342' }, secondary: { main: '#4f7758' }, background: { default: '#ffffff', paper: '#f3f5ed' }, text: { primary: '#1c2b20', secondary: '#53675a' } } } } },
   }), [theme, widgetDefaults,chainCatalog.chains]);
   function toggleTheme() { const next = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('arreyx-theme', next); setTheme(next); }
   function openWallet() {
@@ -162,6 +172,6 @@ export function LiveExchange({ initialView, providerControl }: { initialView?: V
   const source = 'Local receipts and transaction history';
   const widget = hydrated ? <LiFiWidget key={`${view}-${widgetDefaults.fromChain}-${widgetDefaults.toChain}-${widgetDefaults.fromToken}-${widgetDefaults.toToken}`} integrator="ArreyX" config={config} /> : <Skeleton label="Loading live exchange" />;
   return <div className="app-shell live-shell"><AppMotion /><a className="skip-link" href="#main-content">Skip to content</a><header className="header"><Link className="brand" href="/" aria-label="ArreyX home"><span className="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 33 18 5h8L10 33zm20 0 6-11 11 11zM27 5h12L28 17z" fill="currentColor" /></svg></span>Arrey<span className="brand-x">X</span></Link><AppNavigation active={view} /><div className="header-actions"><WalletHeaderControl accounts={accounts} preferred={view !== 'activity' && chartTokens.fromChain === 1151111081099710 ? 'solana' : 'evm'} onConnect={openWallet} onManage={openWallet} /><button className="theme-toggle" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button></div></header>
-    <main id="main-content" className="live-main"><div className="page-heading"><div><h1>{title}</h1>{view === 'activity' && <p>{subtitle}</p>}</div></div>{view === 'activity' && <ProductContext source={source} />}{providerControl}{view === 'activity' ? <div className="activity-view"><DirectActivity />{!connected && <section className="activity-connect"><span className="activity-connect-icon"><Activity size={24} /></span><h2>Connect to view LI.FI activity</h2><p>Your completed and in-progress LI.FI transactions appear here after you connect the wallet that created them.</p><button className="home-primary" onClick={openWallet}><Wallet size={17} /> Connect wallet</button></section>}<div className={`widget-wrap activity-widget${connected ? '' : ' activity-widget-hidden'}`} aria-hidden={!connected} ref={widgetRef}>{widget}</div></div> : <><div className="swap-market-layout"><div className="widget-column"><div className="widget-wrap" ref={widgetRef}>{widget}</div><WalletBalances key={chartTokens.fromChain} accounts={accounts} selection={chartTokens} /><div className="trade-actions"><Link href="/activity"><Activity size={14} /> Transaction activity</Link>{canScanSource && <Link href={safetyHref}><ShieldCheck size={14} /> Scan source token</Link>}</div></div><RouteStatus bridge={view === 'bridge'} /></div></>}</main>
+    <main id="main-content" className="live-main"><div className="page-heading"><div><h1>{title}</h1><p>{view === 'activity' ? subtitle : 'Choose your assets and compare available routes.'}</p></div></div>{view === 'activity' && <ProductContext source={source} />}{providerControl}{view === 'activity' ? <div className="activity-view"><DirectActivity />{!connected && <section className="activity-connect"><span className="activity-connect-icon"><Activity size={24} /></span><h2>Connect to view LI.FI activity</h2><p>Your completed and in-progress LI.FI transactions appear here after you connect the wallet that created them.</p><button className="home-primary" onClick={openWallet}><Wallet size={17} /> Connect wallet</button></section>}<div className={`widget-wrap activity-widget${connected ? '' : ' activity-widget-hidden'}`} aria-hidden={!connected} ref={widgetRef}>{widget}</div></div> : <><div className="swap-market-layout"><div className="widget-column"><div className="widget-wrap" ref={widgetRef}>{widget}</div><WalletBalances key={chartTokens.fromChain} accounts={accounts} selection={chartTokens} /><div className="trade-actions"><Link href="/activity"><Activity size={14} /> Transaction activity</Link>{canScanSource && <Link href={safetyHref}><ShieldCheck size={14} /> Scan source token</Link>}</div></div><RouteStatus bridge={view === 'bridge'} /></div></>}</main>
     <footer><span>© {new Date().getFullYear()} ArreyX</span><span className="tool-footer-links"><Link href="/terms">Terms</Link><Link href="/privacy">Privacy</Link><Link href="/risk">Risk</Link><Link href="/docs">Docs</Link><Link href="/support">Support</Link></span></footer></div>;
 }
