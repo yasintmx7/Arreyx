@@ -13,6 +13,12 @@ for (const state of [':hover', ':active', ':focus-visible', ':disabled', '[aria-
 assert.match(css, /prefers-reduced-motion:reduce/);
 assert.match(css, /animation:none!important;\s*transition:none!important/);
 const home = read('src/components/home-page.tsx');
+// Every homepage product card points to an existing first-party tool, not a placeholder.
+const productRoutes = [...home.slice(home.indexOf('const features = ['), home.indexOf('const executionSteps = [')).matchAll(/href: '([^']+)'/g)].map(match => match[1]);
+assert.deepEqual(productRoutes, ['/swap', '/orders', '/liquidity', '/earn', '/safety', '/activity']);
+assert.match(home, /Illustrative route\. Live availability/);
+assert.match(home, /Deposits limited to verified support/);
+assert.match(home, /Read-only by design/);
 assert.match(home, /aria-pressed=\{destination.chainId === item.chainId\}/);
 assert.match(home, /className="ui-choice-check"/);
 assert.match(read('src/components/home/home.module.css'), /grid-auto-rows:\s*1fr/);
