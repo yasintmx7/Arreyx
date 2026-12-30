@@ -109,12 +109,18 @@ strong, input, dd { font-variant-numeric: tabular-nums; }
 .widget-wrap .MuiScopedCssBaseline-root { max-width: 100%; min-width: 0; font-family: var(--font-family); }
 .widget-wrap [id^=widget-relative-container], .widget-wrap [id^=widget-scrollable-container] { min-width: 0; max-width: 100%; }
 .widget-wrap .MuiAppBar-root { display: flex; }
+.widget-wrap .MuiAppBar-root .MuiButton-root { color: var(--text) !important; background: transparent; }
+.widget-wrap .MuiAppBar-root .MuiButton-root:hover { background: var(--raised); }
 .widget-wrap .MuiInputBase-input { font-family: var(--font-family); }
 .widget-wrap .MuiAvatar-root, .widget-wrap .MuiAvatar-img { border-radius: 50%; }
-.widget-wrap [data-testid="widget-reverse-tokens-button"] { width: 44px; height: 44px; border: 4px solid var(--surface); background: var(--raised); color: var(--accent); box-shadow: none; cursor: pointer; }
-.widget-wrap [data-testid="widget-reverse-tokens-button"] svg { transform: rotate(90deg); transition: transform var(--ease); }
+.widget-wrap :is([data-testid="widget-reverse-tokens-button"],[data-testid="widget-swap-tokens-button"]) { width: 44px; height: 44px; min-width: 44px; min-height: 44px; border: 4px solid var(--surface); background: var(--raised); color: var(--accent); box-shadow: none; cursor: pointer; }
+.widget-wrap :is([data-testid="widget-swap-tokens-button"],[data-testid="widget-reverse-tokens-button"]) svg { transition: transform var(--ease); }
+.widget-wrap [data-testid="widget-reverse-tokens-button"] svg { transform: rotate(90deg); }
 .widget-wrap [data-testid="widget-reverse-tokens-button"]:active svg { transform: rotate(270deg); }
-.widget-wrap .MuiButton-root:not(:disabled) { transition: transform var(--ease), opacity var(--ease); }
+.widget-wrap [data-testid="widget-swap-tokens-button"]:active svg { transform: rotate(180deg); }
+.widget-wrap :is([data-testid="widget-from-token-button"],[data-testid="widget-to-token-button"]) { min-height: 44px; background: var(--surface) !important; color: var(--text) !important; border: 1px solid var(--border); border-radius: var(--radius-action); }
+.widget-wrap :is([data-testid="widget-from-token-button"],[data-testid="widget-to-token-button"]):not(:disabled):hover { background: var(--secondary-hover) !important; }
+.widget-wrap .MuiButton-root:not(:disabled) { transition: transform var(--ease), opacity var(--ease) !important; }
 .widget-wrap .MuiButton-root:not(:disabled):active { transform: scale(.98); }
 .widget-wrap .MuiSkeleton-root { animation: none; }
 .widget-wrap .long-list .MuiCard-root { animation: card-enter var(--ease) both; }
@@ -321,7 +327,7 @@ strong, input, dd { font-variant-numeric: tabular-nums; }
   .direct-activity-list a > svg { grid-column: 3; grid-row: 1; }
   .order-history li { grid-template-columns: 1fr auto; }
   .order-history code { grid-column: 1/-1; }
-  .app-footer { justify-content: center; padding: 12px 16px max(12px,env(safe-area-inset-bottom)); text-align: center; gap: 4px; }
+  .app-footer { flex-direction: column; justify-content: center; padding: 12px 16px max(12px,env(safe-area-inset-bottom)); text-align: center; gap: 4px; }
   .tool-footer-links { justify-content: center; gap: 0 14px; }
   .info-main { padding: 28px 16px 44px; }
   :where(dialog.chain-dialog,dialog.review-dialog,dialog.docs-search-dialog) { inset: auto 0 0; margin: 0; width: 100%; max-width: none; max-height: 92dvh; border-radius: var(--radius-panel) var(--radius-panel) 0 0; padding: 18px 16px max(18px,env(safe-area-inset-bottom)); }
