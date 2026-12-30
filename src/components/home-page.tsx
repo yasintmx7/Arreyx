@@ -5,87 +5,65 @@ import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import localFont from 'next/font/local';
 import { useEffect, useRef, useState } from 'react';
-import { Activity, ArrowRight, ArrowUpRight, Check, ChevronDown, Droplets, Eye, GitBranch, ListFilter, Menu, ShieldCheck, Wallet, X } from 'lucide-react';
+import { Activity, ArrowDownUp, ArrowRight, ArrowUpRight, ChevronDown, Droplets, GitBranch, ListFilter, Menu, ShieldCheck, Wallet, X } from 'lucide-react';
 import styles from './home/home.module.css';
 import { LiquidityCore } from './home/liquidity-core';
-import { useHomeMotion } from './home/use-home-motion';
 
 const displayFont = localFont({ src: '../../public/home/fonts/space-grotesk-latin.woff2', weight: '400 700', variable: '--home-display', display: 'swap' });
 const bodyFont = localFont({ src: '../../public/home/fonts/manrope-latin.woff2', weight: '400 800', variable: '--home-body', display: 'swap' });
 const MarketChart = dynamic(() => import('./home/market-chart'), { ssr: false, loading: () => <ChartPlaceholder /> });
-
+const nativeToken = '0x0000000000000000000000000000000000000000';
 const networks = [
   { name: 'Ethereum', file: 'ethereum' }, { name: 'Arbitrum', file: 'arbitrum' },
   { name: 'Base', file: 'base' }, { name: 'OP Mainnet', file: 'optimism' },
   { name: 'Polygon', file: 'polygon' }, { name: 'Avalanche', file: 'avalanche' },
   { name: 'Solana', file: 'solana' }, { name: 'BNB Chain', file: 'bsc' },
 ];
-
-const features = [
-  { key: 'swap', title: 'Swap & Bridge', icon: ArrowRight, href: '/swap', copy: 'Find a route between the assets you want. Compare output and fees before you move.' },
-  { key: 'orders', title: 'Orders', icon: ListFilter, href: '/orders', copy: 'Set a limit or spread execution over time with CoW Protocol.' },
-  { key: 'liquidity', title: 'Liquidity', icon: Droplets, href: '/liquidity', copy: 'Create and manage full-range Uniswap V3 positions on Ethereum and Base.' },
+const destinations = [
+  { name: 'Arbitrum', file: 'arbitrum', chainId: 42161 },
+  { name: 'Base', file: 'base', chainId: 8453 },
+  { name: 'Optimism', file: 'optimism', chainId: 10 },
 ];
-
+const features = [
+  { title: 'Swap & bridge', icon: ArrowDownUp, href: '/swap', copy: 'Exchange assets on the same chain or find a route across networks.', detail: 'Powered by LI.FI' },
+  { title: 'Limit & TWAP orders', icon: ListFilter, href: '/orders', copy: 'Choose your target price or spread an order over time.', detail: 'Powered by CoW Protocol' },
+  { title: 'Liquidity positions', icon: Droplets, href: '/liquidity', copy: 'Manage full-range Uniswap V3 positions on Ethereum and Base.', detail: 'Powered by Uniswap V3' },
+];
 const faqs = [
-  { question: 'Does ArreyX hold my assets?', answer: 'No. ArreyX is a self-custodial interface. Your wallet holds your assets and asks you to approve signatures and transactions. The protocols and contracts you interact with still carry risk.' },
-  { question: 'Where do routes and market data come from?', answer: 'LI.FI supplies swap and bridge routes. CoW Protocol powers the Orders interface. Liquidity uses Uniswap V3, and pool market data comes from GeckoTerminal. Wallet balances are indexed by Blockscout.' },
-  { question: 'Which networks can I use?', answer: 'The exchange exposes supported EVM networks and Solana. Available assets and routes depend on LI.FI’s live catalog. Wallet balances, Orders, and Liquidity each show the networks supported by their provider.' },
+  { question: 'Does ArreyX hold my assets?', answer: 'No. ArreyX is a self-custodial interface. Your wallet holds your assets and requests approvals and signatures. The protocols and contracts you interact with still carry risk.' },
+  { question: 'Where do routes and market data come from?', answer: 'LI.FI supplies swap and bridge routes, CoW Protocol powers orders, Uniswap V3 powers liquidity positions, and GeckoTerminal supplies historical price and volume data.' },
+  { question: 'Which networks can I use?', answer: 'The exchange supports EVM networks and Solana. The current LI.FI catalog determines which assets and routes are available. Other features have their own provider coverage.' },
   { question: 'Why can the final output change?', answer: 'Prices, liquidity, network fees, and provider availability change. Review the minimum received, fees, approvals, recipient, and final wallet request before signing. A quote is an estimate, not a guarantee.' },
-  { question: 'What should I check before approving a token?', answer: 'Check the network, exact token contract, spender contract, and approved amount. An allowance lets that spender transfer tokens up to the approved amount. Never share your recovery phrase or private key.' },
+  { question: 'What should I check before approving a token?', answer: 'Check the network, exact token contract, spender and approved amount. An allowance lets that spender transfer tokens up to the approved amount. Never share your recovery phrase or private key.' },
 ];
 
 function Brand() {
   return <Link prefetch={false} className={styles.brand} href="/" aria-label="ArreyX home"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 33 18 5h8L10 33zm20 0 6-11 11 11zM27 5h12L28 17z" fill="currentColor" /></svg><span>Arrey<span className={styles.brandX}>X</span></span></Link>;
 }
-
-function NetworkLogo({ file, name, size = 28 }: { file: string; name: string; size?: number }) {
-  return <Image src={`/home/networks/${file}.svg`} alt={name} width={size} height={size} unoptimized />;
+function NetworkLogo({ file, size = 28 }: { file: string; size?: number }) {
+  return <Image src={`/home/networks/${file}.svg`} alt="" width={size} height={size} unoptimized />;
 }
-
 function ChartPlaceholder() {
-  return <div className={styles.chartLoading} role="status"><Activity size={25} /><strong>Loading live market data</strong><span>Price and volume come directly from GeckoTerminal.</span></div>;
+  return <div className={styles.chartLoading} role="status"><Activity size={24} /><strong>Loading live market data</strong><span>Price and volume from GeckoTerminal.</span></div>;
 }
-
-function NetworkBackground() {
-  return <div className={styles.networkBackground} data-network-background data-motion aria-hidden="true"><svg className={styles.networkDrift} viewBox="0 0 1200 700" fill="none">
-    <path d="M20 115 180 75 310 180 460 100 660 170 850 60 1030 140 1190 80M-30 380 150 300 310 180 420 360 660 170 760 350 1030 140 1140 390M20 610 210 510 420 360 570 570 760 350 930 530 1140 390 1230 590M180 75 150 300 210 510M460 100 420 360M850 60 760 350M1030 140 930 530" />
-    {[[180,75],[310,180],[460,100],[660,170],[850,60],[1030,140],[150,300],[420,360],[760,350],[1140,390],[210,510],[570,570],[930,530]].map(([cx,cy]) => <g key={cx}><circle cx={cx} cy={cy} r="9" /><circle cx={cx} cy={cy} r="2.5" /></g>)}
-  </svg></div>;
-}
-
 function RouteCard() {
-  const [phase, setPhase] = useState(0);
-  useEffect(() => {
-    const motion = matchMedia('(prefers-reduced-motion: reduce)');
-    const timer = setInterval(() => { if (!motion.matches && !document.hidden) setPhase(p => (p + 1) % 3); }, 3000);
-    return () => clearInterval(timer);
-  }, []);
-  return <div className={styles.heroVisual} data-motion>
-    <article className={styles.routeCard} aria-label="Illustrative route preview">
-      <div className={styles.routeCardTop}><span><GitBranch size={14}/> ROUTE PREVIEW</span></div>
-      <div className={styles.compactRoute}>
-        <span><NetworkLogo file="ethereum" name="" size={24}/> Ethereum</span>
-        <span className={styles.compactRouteLine} aria-hidden="true"/>
-        <span><NetworkLogo file="arbitrum" name="" size={24}/> Arbitrum</span>
-      </div>
-      <ol className={styles.compactTimeline}>{['Compare','Review','Confirm'].map((step,i)=><li key={step} aria-current={phase===i?'step':undefined}><span>{i+1}</span>{step}</li>)}</ol>
-      <p className={styles.routeDisclaimer}>Example, not a live quote</p>
-    </article>
-  </div>;
-}
-
-function FeatureVisual({ kind }: { kind: string }) {
-  return <div className={`${styles.featureVisual} ${styles[`visual_${kind}`]}`} aria-hidden="true">
-    {kind === 'swap' && <><span className={styles.miniToken}><NetworkLogo file="ethereum" name="" size={23} /> ETH</span><span className={styles.swapArrows}><ArrowRight size={22} /><ArrowRight size={22} /></span><span className={styles.miniToken}><span className={styles.dollarToken}>$</span> USDC</span></>}
-    {kind === 'bridge' && <><span className={styles.miniNetwork}><NetworkLogo file="ethereum" name="" size={26} /></span><svg viewBox="0 0 170 55" fill="none"><path d="M0 28H42Q56 28 56 14Q56 3 70 3H104Q118 3 118 17Q118 28 132 28H170" /><path d="M0 28H42Q56 28 56 41Q56 52 70 52H104Q118 52 118 39Q118 28 132 28H170" /></svg><span className={styles.miniNetwork}><NetworkLogo file="arbitrum" name="" size={26} /></span></>}
-    {kind === 'orders' && <><div className={styles.orderLines}><i /><i /><i /><i /></div><span className={styles.orderMarker}><Check size={14} /></span><span className={styles.orderLabel}>Your price. Your pace.</span></>}
-    {kind === 'liquidity' && <><span className={styles.liquidityOrbit} /><span className={styles.liquidityOrbit} /><span className={styles.liquidityCore}><Droplets size={25} /></span></>}
-  </div>;
+  const [destination, setDestination] = useState(destinations[0]);
+  const href = `/swap?fromChain=1&toChain=${destination.chainId}&fromToken=${nativeToken}&toToken=${nativeToken}`;
+  return <article className={styles.routeCard} aria-label="Explore a cross-chain route">
+    <div className={styles.routeCardTop}><span><GitBranch size={16} /> Route preview</span><span>Example · not a live quote</span></div>
+    <div className={styles.compactRoute}>
+      <div className={styles.routeEndpoint}><NetworkLogo file="ethereum" size={28} /><div><small>From</small><strong>Ethereum</strong></div></div>
+      <span className={styles.compactRouteLine} aria-hidden="true"><ArrowRight size={17} /></span>
+      <div className={styles.routeEndpoint}><NetworkLogo file={destination.file} size={28} /><div><small>To</small><strong>{destination.name}</strong></div></div>
+    </div>
+    <div className={styles.routeCardBottom}>
+      <div className={styles.destinationList} role="group" aria-label="Choose destination network">{destinations.map(item => <button key={item.chainId} type="button" aria-pressed={destination.chainId === item.chainId} onClick={() => setDestination(item)}><NetworkLogo file={item.file} size={17} /><span>{item.chainId === 42161 ? 'ARB' : item.chainId === 8453 ? 'Base' : 'OP'}</span></button>)}</div>
+      <Link href={href} prefetch={false} className={styles.routeLink}>Explore route <ArrowUpRight size={15} /></Link>
+    </div>
+  </article>;
 }
 
 export function HomePage() {
-  const root = useRef<HTMLDivElement>(null);
   const marketSection = useRef<HTMLElement>(null);
   const menu = useRef<HTMLDialogElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
@@ -94,7 +72,7 @@ export function HomePage() {
   const [chartVisible, setChartVisible] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
+    const onScroll = () => setScrolled(window.scrollY > 10);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     const desktop = window.matchMedia('(min-width: 801px)');
@@ -102,9 +80,6 @@ export function HomePage() {
     desktop.addEventListener('change', closeOnDesktop);
     return () => { window.removeEventListener('scroll', onScroll); desktop.removeEventListener('change', closeOnDesktop); };
   }, []);
-
-  useHomeMotion(root);
-
   useEffect(() => {
     const section = marketSection.current;
     if (!section) return;
@@ -113,69 +88,48 @@ export function HomePage() {
     observer.observe(section);
     return () => observer.disconnect();
   }, []);
-
   function openMenu() { menu.current?.showModal(); setMenuOpen(true); }
   function closeMenu() { menu.current?.close(); }
 
-  return <div ref={root} className={`${styles.landing} ${displayFont.variable} ${bodyFont.variable}`}>
+  return <div className={`${styles.landing} ${displayFont.variable} ${bodyFont.variable}`}>
     <a className={styles.skipLink} href="#home-content">Skip to content</a>
     <header className={`${styles.navbar} ${scrolled ? styles.navbarScrolled : ''}`}><div className={styles.navInner}>
       <Brand />
-      <nav className={styles.desktopNav} aria-label="Homepage navigation"><a href="#features">Explore</a><a href="#market">Markets</a><a href="#how-it-works">How it works</a><Link prefetch={false} href="/docs">Docs</Link></nav>
-      <div className={styles.navActions}><Link prefetch={false} className={styles.navCta} href="/swap">Open app <ArrowUpRight size={16} /></Link><button ref={menuTrigger} className={styles.menuTrigger} aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="home-mobile-menu" onClick={openMenu}><Menu size={21} /></button></div>
+      <nav className={styles.desktopNav} aria-label="Homepage navigation"><Link prefetch={false} href="/swap">Swap & bridge</Link><a href="#market">Markets</a><a href="#features">Products</a><Link prefetch={false} href="/docs">Docs</Link></nav>
+      <div className={styles.navActions}><Link prefetch={false} className={styles.navCta} href="/swap">Launch app <ArrowUpRight size={16} /></Link><button ref={menuTrigger} className={styles.menuTrigger} aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="home-mobile-menu" onClick={openMenu}><Menu size={22} /></button></div>
     </div></header>
-
-    <dialog id="home-mobile-menu" ref={menu} className={styles.mobileMenu} aria-label="Homepage navigation" onClose={() => { setMenuOpen(false); menuTrigger.current?.focus(); }}>
-      <div className={styles.mobileMenuTop}><span>Explore ArreyX</span><button onClick={closeMenu} aria-label="Close navigation"><X size={21} /></button></div>
-      <nav><a href="#features" onClick={closeMenu}>Explore the app <ArrowUpRight size={17} /></a><a href="#market" onClick={closeMenu}>Live markets <ArrowUpRight size={17} /></a><a href="#how-it-works" onClick={closeMenu}>How it works <ArrowUpRight size={17} /></a><Link prefetch={false} href="/docs" onClick={closeMenu}>Documentation <ArrowUpRight size={17} /></Link><Link prefetch={false} href="/swap" onClick={closeMenu}>Open app <ArrowRight size={17} /></Link></nav>
+    <dialog id="home-mobile-menu" ref={menu} className={styles.mobileMenu} aria-label="Homepage navigation" onClose={() => { setMenuOpen(false); menuTrigger.current?.focus(); }} onClick={event => { if (event.target === event.currentTarget) closeMenu(); }}>
+      <div className={styles.mobileMenuTop}><strong>Navigation</strong><button onClick={closeMenu} aria-label="Close navigation"><X size={22} /></button></div>
+      <nav><Link prefetch={false} href="/swap" onClick={closeMenu}>Swap & bridge <ArrowUpRight size={17} /></Link><a href="#market" onClick={closeMenu}>Markets <ArrowRight size={17} /></a><a href="#features" onClick={closeMenu}>Products <ArrowRight size={17} /></a><Link prefetch={false} href="/docs" onClick={closeMenu}>Documentation <ArrowUpRight size={17} /></Link></nav>
     </dialog>
 
     <main id="home-content" className={styles.main}>
-      <section className={`${styles.container} ${styles.hero}`} aria-labelledby="home-title" data-parallax-region>
-        <NetworkBackground />
-        <div className={styles.heroCopy} data-motion><h1 id="home-title" aria-label="Find your flow. Keep control."><span className={styles.headlineLine} aria-hidden="true">{['Find', 'your', 'flow.'].map((word, index) => <span className={styles.headlineWord} key={word} style={{ animationDelay: index * 90 + 'ms' }}>{word}{index < 2 ? '\u00a0' : ''}</span>)}</span><span className={`${styles.headlineLine} ${styles.headlineAccent}`} aria-hidden="true">{['Keep', 'control.'].map((word, index) => <span className={styles.headlineWord} key={word} style={{ animationDelay: (index + 3) * 90 + 'ms' }}>{word}{index === 0 ? '\u00a0' : ''}</span>)}</span></h1><p className={styles.heroDescription}>Swap and bridge crypto across networks. Every move approved in your wallet.</p><div className={styles.heroActions}><Link prefetch={false} className={styles.primaryButton} href="/swap">Open ArreyX <ArrowUpRight size={18} /></Link></div></div>
+      <section className={`${styles.container} ${styles.hero}`} aria-labelledby="home-title">
+        <div className={styles.heroCopy}><h1 id="home-title">Trade across chains.<br/><span>Stay in control.</span></h1><p className={styles.heroDescription}>Swap assets, bridge networks and find your next route — all from one self-custodial interface.</p><div className={styles.heroActions}><Link prefetch={false} className={styles.primaryButton} href="/swap">Start trading <ArrowUpRight size={19} /></Link><Link prefetch={false} className={styles.heroDocs} href="/docs">Explore docs <ArrowRight size={17} /></Link></div><p className={styles.heroNote}><ShieldCheck size={16} /> Your assets stay in your wallet until you approve a transaction.</p></div>
         <LiquidityCore />
         <RouteCard />
       </section>
 
-      <section id="networks" className={styles.networkSection} aria-label="Supported networks" data-motion><div className={`${styles.container} ${styles.networkHeading}`}><p>Across the networks you use</p><Link prefetch={false} href="/docs/networks">Explore coverage <ArrowUpRight size={14} /></Link></div><div className={styles.marquee}><div className={styles.marqueeTrack}>{[0, 1].map(copy => <div className={styles.marqueeGroup} key={copy} aria-hidden={copy === 1 ? true : undefined}>{networks.map(network => <span className={styles.networkItem} key={network.name}><NetworkLogo file={network.file} name="" size={25} /><span>{network.name}</span></span>)}</div>)}</div></div></section>
+      <section id="networks" className={`${styles.container} ${styles.networkSection}`} aria-labelledby="network-title"><div className={styles.networkHeading}><h2 id="network-title">Connected across networks</h2><Link prefetch={false} href="/docs/networks">Check coverage <ArrowUpRight size={14} /></Link></div><div className={styles.networkGrid}>{networks.map(network => <div className={styles.networkItem} key={network.name}><NetworkLogo file={network.file} size={26} /><span>{network.name}</span></div>)}</div></section>
 
-      <section id="market" ref={marketSection} className={`${styles.container} ${styles.section}`} aria-labelledby="market-title" data-reveal>
-        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>01 / LIVE MARKETS</p><h2 id="market-title">A pulse on liquidity.</h2><p>Real price and volume. A clearer view of the market.</p></div><Link prefetch={false} className={styles.textLink} href="/swap">Open trading <ArrowUpRight size={17} /></Link></div>
+      <section id="market" ref={marketSection} className={`${styles.container} ${styles.section} ${styles.marketSection}`} aria-labelledby="market-title">
+        <div className={styles.marketIntro}><h2 id="market-title">A clearer view<br className={styles.desktopBreak}/> of the market.</h2><p>Explore WETH price movement and trading volume before choosing your next trade.</p><Link prefetch={false} className={styles.textLink} href="/swap">Open trading <ArrowUpRight size={18} /></Link><span className={styles.dataSource}><Activity size={15} /> Price and volume from GeckoTerminal</span></div>
         <div className={styles.marketPanel}>{chartVisible ? <MarketChart /> : <ChartPlaceholder />}</div>
       </section>
 
-
-      <section id="features" className={`${styles.container} ${styles.section}`} aria-labelledby="features-title" data-reveal>
-        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>02 / YOUR ONCHAIN TOOLKIT</p><h2 id="features-title">One interface.<br />Room for your next move.</h2></div><p className={styles.headingAside}>From a simple swap to a new liquidity position. Find the right tool, then make the call.</p></div>
-        <div className={styles.featureGrid}>{features.map(feature => <Link prefetch={false} className={`${styles.featureCard} ${styles[`feature_${feature.key}`]}`} key={feature.key} href={feature.href} aria-label={`Open ${feature.title}`} data-motion data-spotlight><span className={styles.featureSpotlight} aria-hidden="true" /><div className={styles.featureTop}><feature.icon size={21} /><ArrowUpRight size={17} /></div><h3>{feature.title}</h3><p>{feature.copy}</p><FeatureVisual kind={feature.key} /><span className={styles.featureAction}>Open {feature.title.toLowerCase()} <ArrowRight size={14} /></span></Link>)}</div>
+      <section id="features" className={`${styles.container} ${styles.section}`} aria-labelledby="features-title">
+        <div className={styles.sectionHeading}><h2 id="features-title">One interface.<br className={styles.desktopBreak}/> More ways to trade.</h2><p>Choose the tool that fits your next move.</p></div>
+        <div className={styles.featureGrid}>{features.map(feature => <Link prefetch={false} className={styles.featureCard} key={feature.title} href={feature.href}><div className={styles.featureTop}><span><feature.icon size={25} strokeWidth={1.75} /></span><ArrowUpRight size={21} /></div><h3>{feature.title}</h3><p>{feature.copy}</p><div className={styles.featureBottom}><span>{feature.detail}</span><ArrowRight size={17} /></div></Link>)}</div>
       </section>
 
-      <section id="how-it-works" className={`${styles.container} ${styles.section} ${styles.howSection}`} aria-labelledby="how-title" data-reveal data-motion data-how-motion>
-        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>03 / THE WAY THROUGH</p><h2 id="how-title">A clear path.<br />From quote to confirmation.</h2></div></div>
-        <div className={styles.stepsGrid} data-step-track><div className={styles.stepsLine} aria-hidden="true"><span /></div>{[
-          { number: '01', icon: Wallet, title: 'Connect your wallet', text: 'Choose a compatible wallet. Your assets stay with you.' },
-          { number: '02', icon: GitBranch, title: 'Find your route', text: 'Choose your assets and compare the available output, fees, and route details.' },
-          { number: '03', icon: ShieldCheck, title: 'Review. Then confirm.', text: 'Read the approval and transaction request. Sign only when you are ready.' },
-        ].map(step => <div className={styles.step} key={step.number} data-how-step data-active="false"><span className={styles.stepIcon}><step.icon size={23} /></span><small>{step.number}</small><h3>{step.title}</h3><p>{step.text}</p></div>)}</div>
-      </section>
+      <section className={`${styles.container} ${styles.section} ${styles.securitySection}`} aria-labelledby="security-title"><div className={styles.securityCopy}><ShieldCheck size={30} strokeWidth={1.6} /><h2 id="security-title">You make the final call.</h2><p>Review your route, token approvals and transaction details. ArreyX never asks for your private key or recovery phrase.</p><Link prefetch={false} className={styles.heroDocs} href="/risk">Understand the risks <ArrowRight size={17} /></Link></div><div className={styles.securitySteps}>{[{ icon: Wallet, title: 'Connect', copy: 'Choose a compatible wallet.' }, { icon: GitBranch, title: 'Compare', copy: 'Check available routes, output and fees.' }, { icon: ShieldCheck, title: 'Review & confirm', copy: 'Verify every request before signing.' }].map((step,index) => <div className={styles.securityStep} key={step.title}><span className={styles.stepIcon}><step.icon size={22} strokeWidth={1.8} /></span><div><small>Step {index+1}</small><h3>{step.title}</h3><p>{step.copy}</p></div></div>)}</div></section>
 
-      <section className={`${styles.container} ${styles.section} ${styles.custodySection}`} aria-labelledby="custody-title" data-reveal>
-        <div className={styles.custodyIntro}><p className={styles.eyebrow}>04 / BUILT AROUND YOUR WALLET</p><h2 id="custody-title">Your wallet.<br />Your final word.</h2><p>ArreyX prepares the route. You decide what gets signed. No recovery phrases. No private keys. No transfer of control to the interface.</p><Link prefetch={false} className={styles.textLink} href="/risk">Understand the risks <ArrowUpRight size={16} /></Link></div>
-        <div className={styles.signingList}><div><span><Wallet size={20} /></span><div><h3>Token approvals</h3><p>Review the token, spender, and amount. An allowance gives that contract permission to move tokens.</p></div></div><div><span><Eye size={20} /></span><div><h3>Transaction details</h3><p>Check the network, recipient, fees, slippage, and minimum received before you confirm.</p></div></div><div><span><ShieldCheck size={20} /></span><div><h3>Signatures and orders</h3><p>Read the terms, expiry, and wallet request. Self-custody still comes with protocol and token risks.</p></div></div></div>
-        <div className={styles.providerSection}><p>THE INFRASTRUCTURE BEHIND THE INTERFACE</p><div className={styles.providerGrid}><a href="https://docs.li.fi/" target="_blank" rel="noopener noreferrer"><strong>LI.FI <ArrowUpRight size={13} /></strong><span>Swap & bridge routes</span></a><a href="https://docs.cow.fi/" target="_blank" rel="noopener noreferrer"><strong>CoW Protocol <ArrowUpRight size={13} /></strong><span>Limit & TWAP orders</span></a><a href="https://docs.uniswap.org/" target="_blank" rel="noopener noreferrer"><strong>Uniswap V3 <ArrowUpRight size={13} /></strong><span>Liquidity positions</span></a><a href="https://www.geckoterminal.com/" target="_blank" rel="noopener noreferrer"><strong>GeckoTerminal <ArrowUpRight size={13} /></strong><span>Pool market data</span></a></div></div>
-      </section>
+      <section className={`${styles.container} ${styles.providerSection}`} aria-labelledby="providers-title"><h2 id="providers-title">Infrastructure behind ArreyX</h2><div className={styles.providerGrid}>{[{name:'LI.FI',href:'https://docs.li.fi/',description:'Swap & bridge routes'},{name:'CoW Protocol',href:'https://docs.cow.fi/',description:'Limit & TWAP orders'},{name:'Uniswap V3',href:'https://docs.uniswap.org/',description:'Liquidity positions'},{name:'GeckoTerminal',href:'https://www.geckoterminal.com/',description:'Market data'}].map(provider => <a key={provider.name} href={provider.href} target="_blank" rel="noopener noreferrer"><strong>{provider.name}<ArrowUpRight size={15} /></strong><span>{provider.description}</span></a>)}</div></section>
 
-      <section id="faq" className={`${styles.container} ${styles.section} ${styles.faqSection}`} aria-labelledby="faq-title" data-reveal>
-        <div><p className={styles.eyebrow}>05 / A LITTLE CLARITY</p><h2 id="faq-title">Before you<br />make a move.</h2><p className={styles.faqIntro}>A few things worth understanding.<br />More detail is in the <Link prefetch={false} href="/docs">docs</Link>.</p></div><div className={styles.faqList}>{faqs.map(faq => <details key={faq.question}><summary>{faq.question}<ChevronDown size={18} /></summary><p>{faq.answer}</p></details>)}</div>
-      </section>
+      <section id="faq" className={`${styles.container} ${styles.section} ${styles.faqSection}`} aria-labelledby="faq-title"><div><h2 id="faq-title">Questions,<br className={styles.desktopBreak}/> answered.</h2><p>More details in our <Link prefetch={false} href="/docs">documentation</Link>.</p></div><div className={styles.faqList}>{faqs.map(faq => <details key={faq.question}><summary>{faq.question}<ChevronDown size={20} /></summary><p>{faq.answer}</p></details>)}</div></section>
 
-      <section className={`${styles.container} ${styles.finalCta}`} aria-labelledby="cta-title" data-reveal data-motion><svg className={styles.ctaRoutes} viewBox="0 0 1200 220" preserveAspectRatio="none" fill="none" aria-hidden="true">
-        <path d="M-30 18H180Q230 18 230 65V85Q230 130 280 130H600" /><path d="M-30 205H300Q345 205 345 165Q345 130 390 130H600" /><path d="M1230 18H1020Q970 18 970 65V85Q970 130 920 130H600" /><path d="M1230 205H900Q855 205 855 165Q855 130 810 130H600" />
-        <path className={styles.ctaFlow} d="M-30 18H180Q230 18 230 65V85Q230 130 280 130H600" /><path className={styles.ctaFlowSecondary} d="M1230 205H900Q855 205 855 165Q855 130 810 130H600" />
-      </svg><p className={styles.eyebrow}>YOUR NEXT MOVE STARTS HERE</p><h2 id="cta-title">Take the route<br />that feels like yours.</h2><p>Explore the markets. Review the details. Keep control.</p><Link prefetch={false} className={styles.primaryButton} href="/swap">Open ArreyX <ArrowUpRight size={18} /></Link></section>
+      <section className={`${styles.container} ${styles.finalCta}`} aria-labelledby="cta-title"><div><h2 id="cta-title">Your next move starts here.</h2><p>Find a route and trade on your terms.</p></div><Link prefetch={false} className={styles.primaryButton} href="/swap">Launch ArreyX <ArrowUpRight size={19} /></Link></section>
     </main>
-
-    <footer className={styles.footer}><div className={`${styles.container} ${styles.footerMain}`}><div className={styles.footerBrand}><Brand /><p>Routes of liquidity.<br />Built around your wallet.</p><a href="https://github.com/yasintmx7/Arreyx" target="_blank" rel="noopener noreferrer">GitHub <ArrowUpRight size={14} /></a></div><nav aria-label="Product links"><h2>Explore</h2>{features.map(feature => <Link prefetch={false} key={feature.key} href={feature.href}>{feature.title}</Link>)}</nav><nav aria-label="Resources"><h2>Resources</h2><Link prefetch={false} href="/docs">Documentation</Link><Link prefetch={false} href="/risk">Risk disclosure</Link><Link prefetch={false} href="/support">Support</Link><a href="#faq">FAQ</a><Link prefetch={false} href="/docs/status">Service status</Link></nav></div><div className={`${styles.container} ${styles.footerBottom}`}><span>© {new Date().getFullYear()} ArreyX</span><span><Link prefetch={false} href="/privacy">Privacy</Link><Link prefetch={false} href="/terms">Terms</Link></span><p>Onchain activity involves risk. Review every wallet request.</p></div></footer>
+    <footer className={styles.footer}><div className={`${styles.container} ${styles.footerMain}`}><div className={styles.footerBrand}><Brand /><p>Self-custodial trading across networks.</p><a href="https://github.com/yasintmx7/Arreyx" target="_blank" rel="noopener noreferrer">GitHub <ArrowUpRight size={15} /></a></div><nav aria-label="Product links"><h2>Products</h2>{features.map(feature => <Link prefetch={false} key={feature.title} href={feature.href}>{feature.title}</Link>)}<Link prefetch={false} href="/activity">Activity</Link></nav><nav aria-label="Resources"><h2>Resources</h2><Link prefetch={false} href="/docs">Documentation</Link><Link prefetch={false} href="/support">Support</Link><a href="#faq">FAQ</a><Link prefetch={false} href="/docs/status">Service status</Link></nav><nav aria-label="Legal links"><h2>Legal</h2><Link prefetch={false} href="/risk">Risk disclosure</Link><Link prefetch={false} href="/privacy">Privacy</Link><Link prefetch={false} href="/terms">Terms</Link></nav></div><div className={`${styles.container} ${styles.footerBottom}`}><span>© {new Date().getFullYear()} ArreyX</span><p>Onchain activity involves risk. Review every wallet request.</p></div></footer>
   </div>;
 }
