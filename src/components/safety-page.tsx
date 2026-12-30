@@ -125,7 +125,7 @@ export function SafetyPage() {
     finally { setBusy(null); }
   }
 
-  return <ToolShell active="safety" title="Safety center" subtitle="Inspect token risk signals and revoke real ERC-20 allowances." account={wallet.account} onConnect={() => { wallet.connect(); }} wide>
+  return <ToolShell active="safety" title="Safety center" subtitle="Inspect token risk signals and revoke real ERC-20 allowances." account={wallet.account} onConnect={wallet.connect} wide>
     {error && <div className="tool-alert error">{error}</div>}
     <div className="tool-grid safety-grid"><section className="tool-panel"><h2 className="tool-section-title"><ShieldCheck size={19} /> Token scanner</h2><p className="tool-section-copy">Security fields are requested live from GoPlus. Unknown fields stay unknown rather than being treated as safe.</p>
       <label className="tool-field">Network<select disabled={busy!==null} value={networkId} onChange={event => changeNetwork(Number(event.target.value) as NetworkId)}>{Object.entries(safetyNetworks).map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}</select></label>

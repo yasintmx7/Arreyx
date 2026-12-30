@@ -220,7 +220,7 @@ export function LiquidityPage() {
     }
   }
 
-  return <ToolShell active="liquidity" title="Liquidity" subtitle="Create or add a real full-range Uniswap V3 position." account={wallet.account} onConnect={() => { wallet.connect(); }} wide>
+  return <ToolShell active="liquidity" title="Liquidity" subtitle="Create or add a real full-range Uniswap V3 position." account={wallet.account} onConnect={wallet.connect} wide>
     <div className="tool-grid liquidity-grid"><section className="tool-panel"><h2 className="tool-section-title"><Droplets size={19} /> Position</h2><p className="tool-section-copy">ArreyX checks the Uniswap V3 factory. If the selected fee pool does not exist, the same transaction creates and initializes it before minting your position.</p>
       <label className="tool-field">Network<select value={networkId} onChange={event => changeNetwork(Number(event.target.value) as 1 | 8453)} disabled={disabled}><option value={1}>Ethereum</option><option value={8453}>Base</option></select></label>
       <div className="tool-field-row"><label className="tool-field">Token A contract<TokenIcon chainId={networkId} address={tokenA} name="Token A"/><input value={tokenA} onChange={event => setTokenA(event.target.value)} spellCheck={false} disabled={disabled} /></label><label className="tool-field">Amount A<input inputMode="decimal" placeholder="0.0" value={amountA} onChange={event => setAmountA(event.target.value)} disabled={disabled} /></label></div>

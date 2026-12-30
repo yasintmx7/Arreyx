@@ -17,6 +17,10 @@ Open the local address printed by Next.js. The main routes are `/swap`, `/bridge
 
 Documentation lives at `/docs`, with sidebar navigation, searchable guides, page outlines, and light/dark themes. Provider connectivity checks live under Resources at `/docs/status`, outside the trading workspace. Vercel redirects the older `/status` address to `/docs/status`. All documentation routes are included in the static export.
 
+## Wallet balances
+
+Click the connected wallet in any app header to open the shared, read-only wallet drawer. It reads five indexed EVM networks (Ethereum, Base, Arbitrum, OP Mainnet and Gnosis) or Solana native/SPL balances when a Solana wallet is connected. USD values are estimates from the provider; unpriced assets and failed reads are explicitly marked. The drawer does not sign transactions. On pages using an embedded provider, use that provider's own connection controls for trading.
+
 ## Verify
 
 ```sh
