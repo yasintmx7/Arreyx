@@ -29,5 +29,5 @@ export function Skeleton({ label = 'Loading live data' }: {
 export function ValueReveal({ children }: {
     children: ReactNode;
 }) {
-    return <span className="value-reveal" key={String(children)} aria-label={String(children)}>{typeof children === 'string' || typeof children === 'number' ? [...String(children)].map((char, index) => <span className="rolling-digit" aria-hidden="true" key={index} style={{ animationDelay: index * 12 + 'ms' }}>{char}</span>) : children}</span>;
+    return <span className="value-reveal" key={String(children)} aria-label={String(children)}>{typeof children === 'string' || typeof children === 'number' ? [...String(children)].map((char, index) => <span className="rolling-digit" aria-hidden="true" key={index}>{char}</span>) : children}</span>;
 }
