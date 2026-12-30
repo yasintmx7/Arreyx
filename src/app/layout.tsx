@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import './app-design.css';
 import './forest-design.css';
+import './interaction-design.css';
 import { WalletSessionProvider } from '@/components/wallet-session';
 export const metadata: Metadata = {
   metadataBase: new URL('https://arreyx.vercel.app'),
