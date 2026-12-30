@@ -1,11 +1,11 @@
 'use client';
 import { AppMotion } from './app-motion';
-import { WalletHeaderControl } from './wallet-header-control';
+import { AppHeader } from './app-header';
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowLeftRight, ArrowUpRight, BookOpen, ChevronRight, GitBranch, List, Menu, Moon, Rocket, Search, Sun, Wallet, X } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, ArrowUpRight, BookOpen, ChevronRight, GitBranch, List, Menu, Rocket, Search, Wallet, X } from 'lucide-react';
 import type { DocsIndexItem } from '@/lib/docs-content';
 
 const groups = [
@@ -19,7 +19,6 @@ export function DocsShell({ items, children }: { items: DocsIndexItem[]; childre
   const pathname = usePathname();
   const router = useRouter();
   const page = items.find(item => item.href === pathname.replace(/\/$/, '')) ?? items[0];
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeHeading, setActiveHeading] = useState('');
@@ -28,13 +27,6 @@ export function DocsShell({ items, children }: { items: DocsIndexItem[]; childre
   const sidebar=useRef<HTMLElement>(null);
   useEffect(()=>{if(!menuOpen)return;const container=sidebar.current;const trigger=menuTrigger.current;if(!container)return;const links=[...container.querySelectorAll<HTMLElement>('a,button')];links[0]?.focus();const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.preventDefault();setMenuOpen(false);}else if(event.key==='Tab'&&links.length){const first=links[0],last=links.at(-1)!;if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}};const desktop=matchMedia('(min-width:801px)');const resize=()=>{if(desktop.matches)setMenuOpen(false);};document.addEventListener('keydown',onKey);desktop.addEventListener('change',resize);return()=>{document.removeEventListener('keydown',onKey);desktop.removeEventListener('change',resize);trigger?.focus();};},[menuOpen]);
   const searchInput = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      try { const saved=localStorage.getItem('arreyx-theme')??localStorage.getItem('arreyx-docs-theme'); if(saved==='light'||saved==='dark')setTheme(saved); } catch {}
-    });
-    return () => cancelAnimationFrame(frame);
-  }, []);
 
   const openSearch = useCallback(() => {
     setQuery('');
@@ -69,19 +61,14 @@ export function DocsShell({ items, children }: { items: DocsIndexItem[]; childre
       .sort((a, b) => Number(b.title.toLowerCase().includes(query.toLowerCase())) - Number(a.title.toLowerCase().includes(query.toLowerCase())));
   }, [items, query]);
 
-  function toggleTheme() {
-    const next = theme === 'light' ? 'dark' : 'light';
-    setTheme(next);
-    try { localStorage.setItem('arreyx-theme', next); } catch {}
-  }
-
-  return <div className="docs-shell" data-docs-theme={theme}>
+  return <div className="docs-shell" data-docs-theme="dark">
     <AppMotion /><a className="skip-link" href="#docs-content">Skip to main content</a>
-    <header className="docs-header"><div className="docs-header-inner">
-      <Link className="docs-brand" href="/docs" aria-label="ArreyX documentation home"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 33 18 5h8L10 33zm20 0 6-11 11 11zM27 5h12L28 17z" fill="currentColor" /></svg><strong>Arrey<span>X</span></strong><span className="docs-brand-label">docs</span></Link>
-      <button className="docs-search-trigger" onClick={openSearch} aria-label="Search documentation"><Search size={17} /><span>Search documentation...</span><kbd>Ctrl K</kbd></button>
-      <nav className="docs-header-links" aria-label="Documentation links"><WalletHeaderControl connectedOnly /><a className="docs-github" href="https://github.com/yasintmx7/Arreyx" target="_blank" rel="noopener noreferrer"><GitBranch size={17} /><span>GitHub</span></a><button className="docs-theme-toggle" onClick={toggleTheme} aria-label={`Switch docs to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? <Sun size={18} /> : <Moon size={18} />}</button><Link className="docs-open-app" href="/swap">Open app <ArrowUpRight size={15} /></Link></nav>
-    </div></header>
+    <AppHeader active="docs" />
+    <div className="docs-header"><div className="docs-header-inner">
+      <Link className="docs-brand" href="/docs"><strong>Documentation</strong></Link>
+      <button className="docs-search-trigger" onClick={openSearch} aria-label="Search documentation"><Search size={17} /><span>Search documentation</span><kbd>Ctrl K</kbd></button>
+      <a className="docs-github" href="https://github.com/yasintmx7/Arreyx" target="_blank" rel="noopener noreferrer"><GitBranch size={17} /><span>GitHub</span></a>
+    </div></div>
 
     <div className="docs-mobile-bar"><button ref={menuTrigger} onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="docs-navigation">{menuOpen ? <X size={18} /> : <Menu size={18} />}<span>{page.title}</span><ChevronRight size={14} /></button><button onClick={openSearch} aria-label="Search documentation"><Search size={18} /></button></div>
     {menuOpen && <button className="docs-menu-backdrop" onClick={() => setMenuOpen(false)} aria-label="Close documentation menu" />}

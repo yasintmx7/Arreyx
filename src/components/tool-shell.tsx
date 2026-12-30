@@ -1,14 +1,10 @@
 'use client';
 import { AppMotion } from './app-motion';
 
-import Link from 'next/link';
-import { Moon, Sun } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
-import { AppNavigation } from './app-navigation';
+import type { ReactNode } from 'react';
+import { AppHeader, AppFooter } from './app-header';
 import { ProductContext } from './product-context';
 import { WalletHeaderControl } from './wallet-header-control';
-
-type Theme = 'dark' | 'light';
 
 const sources: Record<string, string> = {
   portfolio: 'Balances by Blockscout',
@@ -18,14 +14,10 @@ const sources: Record<string, string> = {
 };
 
 export function ToolShell({ active, title, subtitle, account, onConnect, children, wide = false, hideContext = false }: { active: string; title: string; subtitle: string; account?: string | null; onConnect?: () => unknown; children: ReactNode; wide?: boolean; hideContext?: boolean }) {
-  const [theme, setTheme] = useState<Theme>('dark');
-  useEffect(() => { const frame = requestAnimationFrame(() => { const saved = localStorage.getItem('arreyx-theme'); setTheme(saved === 'light' || saved === 'dark' ? saved : window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); }); return () => cancelAnimationFrame(frame); }, []);
-  useEffect(() => { document.documentElement.dataset.theme = theme; document.documentElement.style.colorScheme = theme; }, [theme]);
-  function toggleTheme() { const next = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('arreyx-theme', next); setTheme(next); }
   return <div className="app-shell live-shell tool-shell">
     <AppMotion /><a className="skip-link" href="#main-content">Skip to content</a>
-    <header className="header"><Link className="brand" href="/" aria-label="ArreyX home"><span className="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 33 18 5h8L10 33zm20 0 6-11 11 11zM27 5h12L28 17z" fill="currentColor" /></svg></span>Arrey<span className="brand-x">X</span></Link><AppNavigation active={active} /><div className="header-actions"><WalletHeaderControl accounts={account !== undefined ? { evm: account, solana: null } : undefined} onConnect={onConnect} /><button className="theme-toggle" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button></div></header>
+    <AppHeader active={active} wallet={<WalletHeaderControl accounts={account !== undefined ? { evm: account, solana: null } : undefined} onConnect={onConnect} />} />
     <main id="main-content" className={`live-main tool-main${wide ? ' tool-main-wide' : ''}`}><div className="page-heading"><div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div></div>{!hideContext && <ProductContext source={sources[active] ?? 'Live on-chain data'} />}{children}</main>
-    <footer><span>© {new Date().getFullYear()} ArreyX</span><span className="tool-footer-links"><Link href="/terms">Terms</Link><Link href="/privacy">Privacy</Link><Link href="/risk">Risk</Link><Link href="/docs">Docs</Link><Link href="/support">Support</Link></span></footer>
+    <AppFooter />
   </div>;
 }

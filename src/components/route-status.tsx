@@ -32,9 +32,13 @@ export function RouteStatus({ bridge }: {
         widgetEvents.on(WidgetEvent.RouteExecutionFailed, failed);
         return () => { widgetEvents.off(WidgetEvent.FormFieldChanged, form); widgetEvents.off(WidgetEvent.AvailableRoutes, routes); widgetEvents.off(WidgetEvent.RouteExecutionStarted, started); widgetEvents.off(WidgetEvent.RouteExecutionUpdated, updated); widgetEvents.off(WidgetEvent.RouteExecutionCompleted, completed); widgetEvents.off(WidgetEvent.RouteExecutionFailed, failed); };
     }, []);
-    return <aside className="route-status route-status-polished" data-status={state.status} aria-label={bridge ? 'Bridge execution status' : 'Swap and bridge route status'}>
-        <div className="route-status-top"><span>YOUR ROUTE</span><span className="route-state-pill"><i aria-hidden="true"/>{state.status === 'success' ? 'Completed' : state.status === 'active' ? 'In progress' : state.status === 'quoting' ? 'Finding routes' : state.status === 'ready' ? 'Ready to review' : state.status === 'error' ? 'Needs attention' : 'Ready to explore'}</span></div>
-        <div className="route-status-visual" aria-hidden="true"><span className="route-asset"><small>PAY</small><b className="route-token-label" key={state.from ?? 'source'}>{state.from ?? 'Source'}</b></span><svg viewBox="0 0 240 50" fill="none"><path d="M0 25H45Q60 25 60 12Q60 4 75 4H165Q180 4 180 16Q180 25 195 25H240"/><path className="route-status-flow" d="M0 25H45Q60 25 60 12Q60 4 75 4H165Q180 4 180 16Q180 25 195 25H240"/><g className="route-status-particle"><circle r="8" fill="var(--accent)" opacity=".15"/><circle r="3" fill="var(--accent)"/></g></svg><span className="route-asset"><small>RECEIVE</small><b className="route-token-label" key={state.to ?? 'destination'}>{state.to ?? 'Destination'}</b></span></div>
-        <p role="status">{state.detail}</p><ol className="status-timeline">{['Compare', 'Wallet & execution', 'Complete'].map((label,index)=><li key={label} data-active={index===0?['ready','active','success'].includes(state.status):index===1?['active','success'].includes(state.status):state.status==='success'}><span aria-hidden="true">0{index+1}</span>{label}</li>)}</ol>
+    // The provider already renders quote loading, route details and empty states.
+    // Only surface execution updates here; no second set of quote controls.
+    if (!['active', 'success', 'error'].includes(state.status)) return null;
+    return <aside className="route-status" data-status={state.status} aria-label={bridge ? 'Bridge execution status' : 'Swap and bridge execution status'}>
+        <div className="execution-heading"><span className="execution-dot" aria-hidden="true" /><strong>{state.status === 'success' ? 'Route completed' : state.status === 'error' ? 'Execution needs attention' : 'Transaction in progress'}</strong></div>
+        {state.from && state.to && <span className="execution-pair">{state.from} → {state.to}</span>}
+        <p role="status">{state.detail}</p>
+        <ol className="status-timeline">{['Review', 'Execution', 'Complete'].map((label,index)=><li key={label} data-active={index===0 || (index===1 && state.status!=='error') || (index===2 && state.status==='success')}><span aria-hidden="true"/>{label}</li>)}</ol>
     </aside>;
 }

@@ -1,14 +1,15 @@
 'use client';
 import Link from 'next/link';
-import { ChevronDown, Droplets, ListFilter, ShieldCheck, BookOpen } from 'lucide-react';
+import { ChevronDown, Droplets, ListFilter, ShieldCheck, BookOpen, Landmark } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 const links = [
-  { href: '/swap', label: 'Swap & Bridge', key: 'swap' },
+  { href: '/', label: 'Swap', key: 'swap' },
   { href: '/activity', label: 'Activity', key: 'activity' },
 ];
 const tools = [
   { href: '/orders', label: 'Orders', key: 'orders', icon: ListFilter },
   { href: '/liquidity', label: 'Liquidity', key: 'liquidity', icon: Droplets },
+  { href: '/earn', label: 'Earn', key: 'earn', icon: Landmark },
   { href: '/safety', label: 'Token safety', key: 'safety', icon: ShieldCheck },
   { href: '/docs', label: 'Docs', key: 'docs', icon: BookOpen },
 ];

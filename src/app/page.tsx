@@ -1,19 +1,10 @@
-import { HomePage } from '@/components/home-page';
+import { ExchangePage } from '@/components/exchange-provider';
 import type { Metadata } from 'next';
 
-const title = 'ArreyX — Move across chains. Keep control.';
-const description = 'Swap and bridge crypto across networks. Compare live routes and approve every transaction in your wallet.';
-
 export const metadata: Metadata = {
-  metadataBase: new URL('https://arreyx.vercel.app'),
-  title: { absolute: title },
-  description,
-  alternates: { canonical: 'https://arreyx.vercel.app' },
-  openGraph: {
-    title, description, url: 'https://arreyx.vercel.app', siteName: 'ArreyX', type: 'website',
-    images: [{ url: 'https://arreyx.vercel.app/home/og.png', width: 1200, height: 630, alt: 'ArreyX — Move across chains. Keep control.' }],
-  },
-  twitter: { card: 'summary_large_image', title, description, images: ['https://arreyx.vercel.app/home/og.png'] },
+  title: { absolute: 'ArreyX — Swap & Bridge' },
+  description: 'Swap and bridge crypto across supported networks. Compare live routes and review every transaction in your wallet.',
+  alternates: { canonical: '/' },
 };
 
-export default function Page() { return <HomePage />; }
+export default function Page() { return <ExchangePage view="swap" />; }
