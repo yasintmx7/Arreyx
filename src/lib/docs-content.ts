@@ -30,7 +30,8 @@ export const docsPages: DocsPage[] = [
         ['Swap', 'Exchange assets on the same network with routes from LI.FI.'],
         ['Bridge', 'Move supported assets between networks.'],
         ['Orders', 'Place limit and time-weighted orders through CoW Protocol.'],
-        ['Liquidity', 'Create and manage full-range Uniswap V3 positions.'],
+        ['Liquidity', 'Create and manage full-range or custom-range Uniswap V3 positions.'],
+        ['Earn', 'Deposit, withdraw and redeem shares in verified Ethereum savings vaults.'],
         ['Safety', 'Review token risk signals and exact allowances.'],
       ] } },
       { id: 'start-here', title: 'Start here', cards: [
@@ -46,13 +47,13 @@ export const docsPages: DocsPage[] = [
     sections: [
       { id: 'before-you-start', title: 'Before you start', bullets: ['Use a compatible wallet for the selected network.', 'Keep enough of the network’s native asset to cover transaction fees.', 'Check that you have the correct token contract and destination network.'] },
       { id: 'prepare-a-route', title: 'Prepare a route', steps: ['Open Swap for an exchange on one network, or Bridge for a transfer between networks.', 'Connect your wallet using the wallet control in the exchange.', 'Choose the source network, input token, amount, and destination asset.', 'Compare the available output, fees, route details, and minimum received.', 'Review any approval and transaction request in your wallet before signing.'] },
-      { id: 'follow-your-transaction', title: 'Follow your transaction', paragraphs: ['Use Activity to review LI.FI route history with the wallet that created the route. Direct liquidity and allowance transactions also produce browser-saved receipts with explorer links.'], note: 'A transaction hash means a transaction was submitted. Check its explorer receipt to confirm the final outcome.' },
+      { id: 'follow-your-transaction', title: 'Follow your transaction', paragraphs: ['Use Activity to review LI.FI route history with the wallet that created the route. Direct vault, liquidity, order cancellation and allowance transactions also produce browser-saved receipts with explorer links.'], note: 'A transaction hash means a transaction was submitted. Check its explorer receipt to confirm the final outcome.' },
     ],
   },
   {
     slug: 'how-it-works', title: 'How it works', group: 'Get started', description: 'Live providers prepare the route. Your wallet approves it.',
     sections: [
-      { id: 'live-quotes', title: 'Live quotes and data', paragraphs: ['LI.FI supplies current swap and bridge routes. CoW Protocol handles the embedded order interface. GeckoTerminal supplies pool market data, and GoPlus supplies token risk fields.', 'Availability depends on the provider, selected network, token, and current market conditions. A displayed estimate can change before execution.'] },
+      { id: 'live-quotes', title: 'Live quotes and data', paragraphs: ['LI.FI supplies current swap and bridge routes. CoW Protocol provides the native limit orderbook and official embedded TWAP interface. Verified ERC-4626 contracts provide direct savings vaults. GeckoTerminal supplies pool market data, and GoPlus supplies token risk fields.', 'Availability depends on the provider, selected network, token, and current market conditions. A displayed estimate can change before execution.'] },
       { id: 'approvals-and-signatures', title: 'Approvals and signatures', paragraphs: ['An ERC-20 allowance permits a specific spender contract to transfer a token up to the approved amount. An approval can be a separate transaction from the trade or liquidity operation.', 'Review the exact token, spender, amount, and network. Sign only requests you understand. Use Safety to inspect and revoke an exact token/spender allowance.'] },
       { id: 'custody', title: 'Your wallet stays in control', paragraphs: ['ArreyX prepares requests for your connected wallet. It does not collect recovery phrases or private keys. Protocol, token, bridge, and smart contract risks still apply when using a self-custodial interface.'], cards: [{ href: '/risk', title: 'Read the risk disclosure', description: 'Understand the limits of the interface and its providers.' }] },
     ],
@@ -77,16 +78,16 @@ export const docsPages: DocsPage[] = [
     slug: 'orders', title: 'Orders', group: 'Trading', description: 'Place limit and time-weighted orders through CoW Protocol.',
     sections: [
       { id: 'order-types', title: 'Order types', table: { headers: ['Type', 'Purpose'], rows: [['Limit order', 'Specify the price and amount at which you want an order to execute.'], ['TWAP order', 'Use the advanced interface to distribute execution over time.']] } },
-      { id: 'place-an-order', title: 'Place an order', steps: ['Open Orders and select Limit order or TWAP order.', 'Connect a wallet inside the CoW Protocol interface.', 'Choose the network and tokens available in that interface.', 'Review the price, amount, expiry, approval, and signing request.', 'Use the order interface to check status or available cancellation actions.'] },
-      { id: 'order-execution', title: 'Execution is conditional', paragraphs: ['Signing an order does not guarantee that it will fill. Execution depends on its terms and available liquidity. ArreyX configures exact approvals and blocks trading when the widget reports unknown or excessive price impact.'] },
+      { id: 'place-an-order', title: 'Place an order', steps: ['Open Orders and select Limit order or TWAP order.', 'For native limits, connect a standard EVM wallet and choose Ethereum, Base or Arbitrum. For TWAP, use the wallet controls inside the official CoW interface.', 'Select two ERC-20 tokens, enter the maximum you sell and the minimum you receive, and choose the expiry and partial-fill preference.', 'Review and sign the order after any required allowance transaction.', 'Check the live orderbook for fills; cancel an open native order on-chain if needed.'] },
+      { id: 'order-execution', title: 'Execution is conditional', paragraphs: ['Signing an order does not guarantee that it will fill. Execution depends on its terms and available liquidity. Native limit orders enforce the signed sell and buy amounts. Cancellation costs gas and cannot undo prior fills. If submission is unverified, refresh order history before trying again. The TWAP widget retains its provider-specific safety settings.'] },
     ],
   },
   {
-    slug: 'liquidity', title: 'Liquidity', group: 'Trading', description: 'Manage full-range Uniswap V3 positions on Ethereum and Base.',
+    slug: 'liquidity', title: 'Liquidity', group: 'Trading', description: 'Manage full-range or custom-range Uniswap V3 positions on Ethereum and Base.',
     sections: [
-      { id: 'create-a-position', title: 'Create a position', steps: ['Open Liquidity and choose Ethereum or Base.', 'Enter two different ERC-20 token contract addresses and the desired amounts.', 'Select a supported fee tier and review the slippage tolerance.', 'If the pool does not exist, enter the initial price as Token B per Token A.', 'Review the position details, approvals, and transaction in your wallet.'], note: 'An incorrect initial pool price can expose deposits to immediate arbitrage. Verify the price and token decimals before initializing a pool.' },
+      { id: 'create-a-position', title: 'Create a position', steps: ['Open Liquidity and choose Ethereum or Base.', 'Enter two different ERC-20 token contract addresses and the desired amounts.', 'Select a supported fee tier, full or custom price range, and slippage tolerance. A position outside its range may need only one token.', 'If the pool does not exist, enter the initial price as Token B per Token A.', 'Review the position details, approvals, and transaction in your wallet.'], note: 'An incorrect initial pool price can expose deposits to immediate arbitrage. Verify the price and token decimals before initializing a pool.' },
       { id: 'wrapped-native-assets', title: 'Use wrapped native assets', paragraphs: ['This form accepts ERC-20 contracts such as WETH. It does not accept direct native ETH deposits. Keep native ETH available for transaction fees.'] },
-      { id: 'manage-your-positions', title: 'Manage your positions', paragraphs: ['Connect the position owner wallet and select Load positions. The page reads position NFTs on the selected network. Available controls remove 25%, 50%, or all liquidity and collect available tokens.', 'A liquidity position is represented by a transferable NFT. Returns depend on trading activity, fee tier, price movement, and protocol behavior.'] },
+      { id: 'manage-your-positions', title: 'Manage your positions', paragraphs: ['Connect the position owner wallet and select Load positions. The page reads position NFTs on the selected network. Available controls increase liquidity in the existing range, collect available fees, or remove 25%, 50%, or all liquidity. The NFT is retained after removing all liquidity.', 'A liquidity position is represented by a transferable NFT. Returns depend on trading activity, fee tier, price movement, and protocol behavior.'] },
     ],
   },
 {
@@ -101,8 +102,8 @@ export const docsPages: DocsPage[] = [
     slug: 'networks', title: 'Supported networks', group: 'Resources', description: 'Network availability depends on the tool and its provider.',
     sections: [
       { id: 'swaps-and-bridges', title: 'Swaps and bridges', paragraphs: ['Swap and Bridge load mainnet EVM and Solana networks from LI.FI’s live catalog. Search the network selector by name or chain ID. Robinhood Chain, Arc, and Ink are available when the provider returns them; assets and executable routes remain subject to provider availability. Arc uses USDC for gas.', 'LI.FI’s current catalog and routes determine which assets and network pairs are available. Listing a network does not guarantee a route for every token.'] },
-      { id: 'tool-coverage', title: 'Tool coverage', table: { headers: ['Tool', 'Coverage'], rows: [['Liquidity', 'Ethereum and Base.'], ['Token safety', 'Ethereum, Base, Arbitrum, BNB Chain, and Polygon.'], ['Orders', 'Networks available in the embedded CoW Protocol interface.']] } },
-      { id: 'wallet-compatibility', title: 'Wallet compatibility', paragraphs: ['Use an EVM wallet for EVM assets and a Solana-compatible wallet for Solana. Direct liquidity and allowance tools currently use an injected EVM wallet extension. A wallet connected inside the exchange may need to be connected separately for another tool.'] },
+      { id: 'tool-coverage', title: 'Tool coverage', table: { headers: ['Tool', 'Coverage'], rows: [['Liquidity', 'Ethereum and Base.'], ['Token safety', 'Ethereum, Base, Arbitrum, BNB Chain, and Polygon.'], ['Orders', 'Native limit orders: Ethereum, Base and Arbitrum. TWAP: networks available in the CoW interface.'], ['Earn', 'Verified Ethereum sUSDS, spUSDC and spUSDT vaults.']] } },
+      { id: 'wallet-compatibility', title: 'Wallet compatibility', paragraphs: ['Use an EVM wallet for EVM assets and a Solana-compatible wallet for Solana. Direct liquidity, Earn, native limit orders and allowance tools currently use an injected EVM wallet. Native limit orders require a standard EOA. A wallet connected inside the exchange may need to be connected separately for another tool.'] },
     ],
   },
   {
