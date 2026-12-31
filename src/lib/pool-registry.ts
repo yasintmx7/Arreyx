@@ -67,7 +67,7 @@ export const featuredPools:readonly PoolListing[]=[
   featured(56,'0x172fcD41E0913e95784454622d1c3724f546f849','pancakeswap-v3',[t('0x55d398326f99059fF775485246999027B3197955','USDT'),t('0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c','WBNB')],'concentrated',.01),
   featured(10,'0xF4F2657AE744354bAcA871E56775e5083F7276Ab','velodrome-classic',[usdcOp,weth],'volatile'),
   featured(10,'0x36E3c209B373b861c185ecdBb8b2EbDD98587BDb','velodrome-classic',[usdcOp,t('0x7F5c764cBc14f9669B88837ca1490cCa17c31607','USDC.e')],'stable'),
-  featured(10,'0x1870d93F646984FCE7653c37e71f7427c5ce0D35','velodrome-slipstream',[usdcOp,weth],'concentrated'),
+  featured(10,'0x478946bcd4a5a22b316470f5486fafb928c0ba25','velodrome-slipstream',[usdcOp,weth],'concentrated'),
   featured(1,curve3pool.address,'curve',curve3pool.tokens.map((x,i)=>t(x,['DAI','USDC','USDT'][i])),'stable'),
 ];
 export function protocolFromDex(dex:string,chainId:PoolChain,address:Address):PoolProtocol|null{

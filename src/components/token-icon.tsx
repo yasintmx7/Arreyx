@@ -21,10 +21,10 @@ function safeLogo(value?: string | null) {
   try { const url = new URL(value ?? ''); return url.protocol === 'https:' ? url.href : undefined; } catch { return undefined; }
 }
 function Badge({ name, src, backup, size }: { name: string; src?: string | null; backup?: string | null; size: number }) {
-  const [failed, setFailed] = useState<string[]>([]);
+  const [failed, setFailed] = useState<string[]>([]), [loaded, setLoaded] = useState<string[]>([]);
   const url = [safeLogo(src), safeLogo(backup)].find(candidate => candidate && !failed.includes(candidate));
   return <span className="logo-badge" style={{ width: size, height: size, fontSize: Math.max(8, size * .34) }}>
-    {url ? <Image unoptimized referrerPolicy="no-referrer" src={url} alt={name} width={size} height={size} loading="lazy" onError={() => setFailed(previous => [...previous, url])} /> : <span role="img" aria-label={name}>{name.trim().slice(0, 2).toUpperCase() || '?'}</span>}
+    {(!url || !loaded.includes(url)) && <span className="logo-badge-placeholder" role="img" aria-label={name}>{name.trim().slice(0, 2).toUpperCase() || '?'}</span>}{url && <Image unoptimized referrerPolicy="no-referrer" src={url} alt={loaded.includes(url)?name:''} width={size} height={size} loading="lazy" style={{opacity:loaded.includes(url)?1:0}} onLoad={() => setLoaded(previous=>previous.includes(url)?previous:[...previous,url])} onError={() => setFailed(previous => [...previous, url])} />}
   </span>;
 }
 export function NetworkIcon({ id, name, size = 28 }: { id: number; name?: string; size?: number }) {
