@@ -8,7 +8,6 @@ import { AlertTriangle, Droplets, ExternalLink, PlusCircle, X } from 'lucide-rea
 import { CurrencyAmount, Percent, Token } from '@uniswap/sdk-core';
 import { FeeAmount, NonfungiblePositionManager, Pool, Position, TickMath, encodeSqrtRatioX96 } from '@uniswap/v3-sdk';
 import { createPublicClient, erc20Abi, formatUnits, getAddress, http, isAddress, zeroAddress } from 'viem';
-import { ToolShell } from './tool-shell';
 import { useEvmWallet } from '@/hooks/use-evm-wallet';
 import { rpcUrlFor } from '@/lib/network-config';
 import {parseTokenAmount} from '@/lib/token-amount';
@@ -87,8 +86,7 @@ type SupportedFee = FeeAmount.LOWEST | FeeAmount.LOW | FeeAmount.MEDIUM | FeeAmo
 type PositionRecord = { tokenId: bigint; token0: TokenMeta; token1: TokenMeta; fee: SupportedFee; tickLower: number; tickUpper: number; liquidity: bigint; owed0: bigint; owed1: bigint };
 
 
-export function LiquidityPage() {
-  const wallet = useEvmWallet();
+export function UniswapLiquidityForm({wallet,onBusy}:{wallet:ReturnType<typeof useEvmWallet>;onBusy:(busy:boolean)=>void}) {
   const [networkId, setNetworkId] = useState<LiquidityChain>(1);
   const [tokenA, setTokenA] = useState<string>(deployments[1].defaults[0]);
   const [tokenB, setTokenB] = useState<string>(deployments[1].defaults[1]);
@@ -114,6 +112,7 @@ export function LiquidityPage() {
   const reviewDialog = useRef<HTMLDialogElement>(null);
   const deployment = deployments[networkId];
   const disabled = tx.kind === 'working';
+  useEffect(()=>{onBusy(disabled);return()=>onBusy(false)},[disabled,onBusy]);
   const { preview, loading: previewLoading } = useLiquidityPreview(networkId, tokenA, tokenB, fee, wallet.account, (tx.hash ?? '')+':'+previewRevision);
   useEffect(() => {
     let active = true;
@@ -321,7 +320,7 @@ export function LiquidityPage() {
   }
 
 
-  return <ToolShell active="liquidity" title="Liquidity" subtitle="Compare onchain pools across five networks and manage Uniswap V3 positions." account={wallet.account} onConnect={wallet.connect} wide>
+  return <>
     <div className="tool-grid liquidity-grid"><section className="tool-panel liquidity-form"><div className="liquidity-panel-heading"><div><h2 className="tool-section-title"><Droplets size={19} /> {increase?`Increase #${increase.tokenId}`:'Add liquidity'}</h2><p className="tool-section-copy">Uniswap V3 · {increase?'Existing position':range==='full'?'Full range':'Custom range'}</p></div><NetworkIcon id={networkId} name={deployment.name} size={30}/></div>
       {increase&&<button className="tool-secondary-button" disabled={disabled} onClick={()=>setIncrease(null)}>Create a new position instead</button>}
       <label className="tool-field">Network<select value={networkId} onChange={event => changeNetwork(Number(event.target.value) as LiquidityChain)} disabled={disabled}>{Object.entries(deployments).map(([id,n])=><option key={id} value={id}>{n.name}</option>)}</select></label>
@@ -340,5 +339,5 @@ export function LiquidityPage() {
     </div>
     <section className="tool-panel positions-panel"><div className="positions-heading"><div><h2 className="tool-section-title">Your positions</h2><p className="tool-section-copy">Uniswap V3 positions on {deployment.name}.</p></div><button className="tool-secondary-button" disabled={disabled || (positionsCurrent && positionsState === 'loading')} aria-busy={positionsCurrent && positionsState === 'loading'} onClick={()=>wallet.account?void loadPositions():void wallet.connect()}>{!wallet.account?'Connect wallet':positionsCurrent&&positionsState==='loading'?'Loading…':positionsCurrent&&positionsState==='ready'?'Refresh positions':'Load positions'}</button></div>{positionsCurrent&&positionsError&&<div className="tool-alert error" role="alert">{positionsError}</div>}{!wallet.account&&<p className="positions-empty">Connect your wallet to view and manage liquidity.</p>}{wallet.account&&(!positionsCurrent||positionsState==='idle')&&<p className="positions-empty">Load positions to see your existing NFTs.</p>}{positionsCurrent&&positionsState==='ready'&&!displayPositions.length&&<p className="positions-empty">No positions found on {deployment.name}.</p>}{displayPositions.length>0&&<div className="positions-list">{displayPositions.map(item=><article key={item.tokenId.toString()}><div className="position-entry"><div><TokenIcon chainId={networkId} address={item.token0.address} name={item.token0.symbol} size={30}/><TokenIcon chainId={networkId} address={item.token1.address} name={item.token1.symbol} size={30}/></div><div><span>Position #{item.tokenId.toString()}</span><strong>{item.token0.symbol} / {item.token1.symbol}</strong><small>{Number(item.fee)/10000}% fee · liquidity {item.liquidity.toString()}</small><small>Range: {displayedRange(new Token(networkId,item.token0.address,item.token0.decimals),new Token(networkId,item.token1.address,item.token1.decimals),item.tickLower,item.tickUpper).lower} – {displayedRange(new Token(networkId,item.token0.address,item.token0.decimals),new Token(networkId,item.token1.address,item.token1.decimals),item.tickLower,item.tickUpper).upper} {item.token1.symbol}/{item.token0.symbol}</small><small>Previously accrued: {formatUnits(item.owed0,item.token0.decimals)} {item.token0.symbol} · {formatUnits(item.owed1,item.token1.decimals)} {item.token1.symbol}</small></div></div><div><button disabled={disabled} onClick={()=>increasePosition(item)}>Increase</button><button disabled={disabled} onClick={()=>managePosition(item,'collect')}>Collect fees</button><button disabled={disabled||item.liquidity===0n} onClick={()=>managePosition(item,25)}>Remove 25%</button><button disabled={disabled||item.liquidity===0n} onClick={()=>managePosition(item,50)}>Remove 50%</button><button className="danger" disabled={disabled||item.liquidity===0n} onClick={()=>managePosition(item,100)}>Remove all</button></div></article>)}</div>}</section>
     <dialog ref={reviewDialog} className="review-dialog" onClose={() => setReviewing(false)} aria-labelledby="liquidity-review-title"><div className="review-dialog-head"><div><span>TRANSACTION REVIEW</span><h2 id="liquidity-review-title">Confirm position details</h2></div><button aria-label="Close review" onClick={() => setReviewing(false)}><X size={18} /></button></div><div className="review-assets">{quote&&[quote.token0,quote.token1].map((token,i)=><div key={token.address}><span>{token.symbol} · maximum</span><strong>{formatUnits(i?quote.amount1:quote.amount0,token.decimals)}</strong><small title={token.address}>{token.address}</small></div>)}</div><dl className="review-list"><div><dt>Network</dt><dd>{deployment.name}</dd></div><div><dt>Protocol</dt><dd>Uniswap V3</dd></div><div><dt>Fee tier</dt><dd>{feeLabel}</dd></div><div><dt>Actual tick-aligned range</dt><dd>{quote?`${quote.lower} – ${quote.upper} ${symbolB}/${symbolA}`:'—'}</dd></div>{quote&&<><div><dt>Minimum {quote.token0.symbol}</dt><dd>{formatUnits(quote.min0,quote.token0.decimals)}</dd></div><div><dt>Minimum {quote.token1.symbol}</dt><dd>{formatUnits(quote.min1,quote.token1.decimals)}</dd></div>{quote.initialPrice&&<div><dt>Initial price</dt><dd>{quote.initialPrice} {symbolB}/{symbolA}</dd></div>}</>}<div><dt>Maximum slippage</dt><dd>{slippage}%</dd></div><div><dt>Approvals</dt><dd>Exact token amounts</dd></div></dl><div className="liquidity-warning"><AlertTriangle size={16} /><span>{quote&&!quote.poolExists?'This transaction may initialize a new pool. Incorrect initial prices can expose your deposit to arbitrage.':'The reviewed amounts and tick range are enforced by the Uniswap position manager. Market movements can cause the transaction to revert.'}</span></div><div className="review-dialog-actions"><button className="tool-secondary-button" onClick={() => setReviewing(false)}>Go back</button><button className="tool-primary" disabled={!quote||wallet.account?.toLowerCase()!==quote.owner.toLowerCase()} onClick={() => { setReviewing(false); submit(); }}>Continue to wallet</button></div></dialog>
-  </ToolShell>;
+  </>;
 }
