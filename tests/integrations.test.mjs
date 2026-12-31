@@ -89,6 +89,26 @@ async function response(handler, url, method = 'GET', body) { let raw = ''; cons
       await assert.rejects(vaultLib.reviewVault(fixture.ctx.client,vault,a,'withdraw','6'),/exceeds/);const review=await vaultLib.reviewVault(fixture.ctx.client,vault,a,'withdraw','1');max=0n;const before=fixture.broadcasts.length;await assert.rejects(vaultLib.executeVault(fixture.ctx,review),/capacity/);assert.equal(fixture.broadcasts.length,before);
       assert.throws(()=>vaultLib.nativeVault(b),/not in the verified/);
     });
+    await test('Morpho vault registry validates network, underlying asset, APY identity, and submits on the reviewed chain only',async()=>{
+      const morpho=vaultLib.nativeVaults.filter(v=>v.protocol==='Morpho');assert.deepEqual(morpho.map(v=>v.chainId),[1,8453]);
+      const v=morpho[1];assert.throws(()=>vaultLib.nativeVault(v.address,1),/not in the verified/);
+      assert.equal(vaultLib.parseMorphoApy({data:{chain_id:8453,vault_address:v.address,lookback:'seven_days',apy:0.04}},v),4);
+      for(const data of [{chain_id:1,vault_address:v.address,lookback:'seven_days',apy:0.04},{chain_id:8453,vault_address:a,lookback:'seven_days',apy:0.04},{chain_id:8453,vault_address:v.address,lookback:'six_hours',apy:0.04},{chain_id:8453,vault_address:v.address,lookback:'seven_days',apy:'0.04'}]) assert.equal(vaultLib.parseMorphoApy({data},v),null);
+      const fixture=makeContext({reads:async({address,functionName,args})=>{if(functionName==='asset')return v.asset;if(functionName==='decimals')return address===v.address?18:6;if(functionName==='totalAssets')return 1000000000n;if(functionName==='convertToAssets')return args[0]/1000000000000n;if(functionName==='maxDeposit'||functionName==='maxWithdraw')return 5000000n;if(functionName==='maxRedeem')return 5000000000000000000n;if(functionName==='balanceOf'&&address===v.address)return 5000000000000000000n;if(functionName==='previewDeposit')return args[0]*1000000000000n;}});
+      await assert.rejects(vaultLib.readVault(fixture.ctx.client,v,a),/Wrong RPC network/);
+      fixture.ctx.client.getChainId=async()=>8453;
+      const read=await vaultLib.readVault(fixture.ctx.client,v,a);assert.equal(read.apy,null);assert.equal(read.assetDecimals,6);assert.equal(read.shareDecimals,18);
+      const review=await vaultLib.reviewVault(fixture.ctx.client,v,a,'deposit','1');assert.equal(review.chainId,8453);assert.equal(review.output,1000000000000000000n);
+      await assert.rejects(vaultLib.executeVault(fixture.ctx,review),/wallet or network changed/i);assert.equal(fixture.broadcasts.length,0);
+      fixture.ctx.chainId=8453;const request=fixture.ctx.provider.request;fixture.ctx.provider.request=async input=>input.method==='eth_chainId'?'0x2105':request(input);
+      await vaultLib.executeVault(fixture.ctx,review);const last=fixture.broadcasts.at(-1);assert.equal(last.to,v.address);assert.equal(viem.decodeFunctionData({abi:vaultLib.vaultAbi,data:last.data}).functionName,'deposit');
+    });
+    await test('Five verified Uniswap V3 network routes use their respective manager and factory',()=>{
+      const config=fromRepo(path.join(repo,'src/lib/liquidity-deployments.ts'));
+      const ids=Object.keys(config.liquidityDeployments).map(Number).sort((a,b)=>a-b);assert.deepEqual(ids,[1,10,137,8453,42161]);assert.equal(config.isLiquidityChain(56),false);assert.throws(()=>config.liquidityContracts(56),/Unsupported/);
+      for(const id of ids){const {factory,manager}=config.liquidityContracts(id);assert(viem.isAddress(factory)&&viem.isAddress(manager));assert(config.liquidityDeployments[id].defaults.every(viem.isAddress));}
+      assert.equal(config.liquidityContracts(42161).manager,'0xC36442b4a4522E871399CD717aBDD847Ab11FE88');assert.equal(config.liquidityContracts(8453).manager,'0x03a520b32C04BF3bEEf7BEb72E919cf822Ed34f1');assert.deepEqual(config.liquidityFees,[100,500,3000,10000]);
+    });
     await test('Uniswap V3 ranges honor token ordering, decimals and usable ticks; one-sided positions are valid',async()=>{
       const {Token}=fromRepo('@uniswap/sdk-core');const {Pool,Position,TickMath,encodeSqrtRatioX96,NonfungiblePositionManager}=fromRepo('@uniswap/v3-sdk');const range=fromRepo(path.join(repo,'src/lib/liquidity-range.ts'));
       const token0=new Token(1,a,6,'USDC'),token1=new Token(1,b,18,'WETH');
