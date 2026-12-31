@@ -6,7 +6,6 @@ import { WalletHeaderControl } from './wallet-header-control';
 export function BrandLink() {
   return <Link className="brand" href="/" aria-label="ArreyX home">
       <span className="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 33 18 5h8L10 33zm20 0 6-11 11 11zM27 5h12L28 17z" fill="currentColor" /></svg></span>
-      Arrey<span className="brand-x">X</span>
     </Link>;
 }
 

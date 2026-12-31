@@ -43,7 +43,7 @@ export function NetworkArt() {
     })}
     <div className="home-core">
       <div className="home-core-halo" />
-      <div className="home-core-body"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 33 18 5h8L10 33zm20 0 6-11 11 11zM27 5h12L28 17z" fill="currentColor"/></svg><strong>Arrey<span>X</span></strong></div>
+      <div className="home-core-body"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 33 18 5h8L10 33zm20 0 6-11 11 11zM27 5h12L28 17z" fill="currentColor"/></svg></div>
     </div>
     {featuredNetworks.map((network, index) => <div className="home-art-node" key={network.id} style={{ '--node-x': `${network.x}%`, '--node-y': `${network.y}%`, '--delay': `${index * -0.67}s` } as CSSProperties}>
       <div className="home-node-logo"><Image src={network.logo} alt="" width={48} height={48} unoptimized loading="eager" /></div>
