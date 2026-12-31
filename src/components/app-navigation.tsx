@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { ChevronDown, Droplets, ListFilter, ShieldCheck, BookOpen, Landmark } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 const links = [
-  { href: '/', label: 'Swap', key: 'swap' },
+  { href: '/swap', label: 'Swap', key: 'swap' },
   { href: '/activity', label: 'Activity', key: 'activity' },
 ];
 const tools = [

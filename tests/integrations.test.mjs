@@ -15,6 +15,17 @@ const results = [];
 async function test(name, fn) { await fn(); results.push({ name, passed: true }); }
 async function response(handler, url, method = 'GET', body) { let raw = ''; const res = { statusCode: 200, setHeader() { }, end(value) { raw = value; } }; const req = { url, method, body, headers: { host: 'localhost', 'x-vercel-ip-country': 'XX' }, socket: { remoteAddress: 'test' } }; await handler(req, res); return { status: res.statusCode, body: JSON.parse(raw) }; }
 (async () => {
+    await test('Homepage lists only eligible unique mainnets and formats only valid provider prices', async () => {
+        const source = 'src/components/home/network-overview.tsx';
+        const eligible = evaluate(declaration(source, 'eligibleHomeNetworks'), 'eligibleHomeNetworks', { Map, Number });
+        const price = evaluate(declaration(source, 'catalogPrice'), 'catalogPrice', { Intl, Number });
+        const chain = (id, chainType, mainnet = true) => ({ id, name: 'Chain ' + id, chainType, mainnet, nativeToken: { symbol: 'ETH' } });
+        const result = eligible([chain(1,'EVM'),chain(8453,'EVM'),chain(1,'EVM'),chain(9,'EVM',false),chain(8,'UTXO'),chain(-1,'EVM')]);
+        assert.deepEqual(Array.from(result, c => c.id), [1,8453]);
+        assert.equal(price('1650.20'), '$1,650.20');
+        assert.equal(price('0.00123456'), '$0.00123');
+        for (const value of [undefined,'','0','-1','NaN','1e3','Infinity','1,000',42]) assert.equal(price(value),null);
+    });
     await test('Production API modules load with native Node ESM resolution', async () => {
         const directory = fs.mkdtempSync(path.join(tmpdir(), 'arreyx-api-runtime-'));
         try {
