@@ -8,6 +8,14 @@ assert.match(read('src/app/swap/page.tsx'), /<ExchangePage view="swap"\s*\/>/);
 assert.equal(existsSync('src/components/home-page.tsx'), true);
 assert.doesNotMatch(read('src/components/home-page.tsx'), /ExchangePage|LiFiWidget|preview-card/);
 assert.match(read('src/components/home-page.tsx'), /href="\/swap"/);
+assert.match(read('src/components/home-page.tsx'), /<HomeHeader\s*\/>/);
+assert.doesNotMatch(read('src/components/home-page.tsx'), /<AppHeader|<AppNavigation|<WalletHeaderControl/);
+assert.match(read('src/components/app-header.tsx'), /<AppNavigation active=\{active\}\s*\/>/);
+assert.match(read('src/components/app-header.tsx'), /<WalletHeaderControl\s*\/>/);
+assert.match(read('src/components/home/network-overview.tsx'), /Pause network animation/);
+assert.match(read('src/components/home/home.css'), /@keyframes home-network-marquee/);
+assert.match(read('src/components/home-page.tsx'), /nativeVaults.map/);
+assert.match(read('src/components/home-page.tsx'), /Concentrated liquidity illustration/);
 assert.match(read('src/components/app-navigation.tsx'), /aria-expanded=\{open\}/);
 assert.match(read('src/components/app-navigation.tsx'), /href: '\/swap', label: 'Swap'/);
 for (const route of ['orders','liquidity','earn','safety','docs']) {

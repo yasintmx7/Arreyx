@@ -1,0 +1,5 @@
+Asset marks identify the Ethereum vault assets, as listed in the LI.FI token catalog.
+Marks remain the property of their respective owners; no affiliation or endorsement is implied.
+USDS: https://assets.coingecko.com/coins/images/39926/standard/usds.webp?1726666683
+USDC: https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48/logo.png
+USDT: https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xdAC17F958D2ee523a2206206994597C13D831ec7/logo.png

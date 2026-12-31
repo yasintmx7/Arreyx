@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowUpRight, Globe2, RefreshCw, Search, X } from 'lucide-react';
+import { ArrowUpRight, Globe2, Pause, Play, RefreshCw, Search, X } from 'lucide-react';
 import { getCatalogChains, type CatalogChain } from '@/lib/lifi-catalog';
 import { featuredNetworks } from './network-art';
 import { NetworkIcon } from '../token-icon';
@@ -26,6 +26,8 @@ export function HomeNetworkOverview({ children }: { children: ReactNode }) {
   const [revision, setRevision] = useState(0);
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(24);
+  const [paused, setPaused] = useState(false);
+  const rail = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const browse = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -35,6 +37,18 @@ export function HomeNetworkOverview({ children }: { children: ReactNode }) {
   }, [revision]);
   const {status, networks} = state;
   const visibleFeatured = status === 'ready' ? featuredNetworks.filter(item => networks.some(chain => chain.id === item.id)) : featuredNetworks;
+  const shouldLoop = visibleFeatured.length >= 6;
+  useEffect(() => {
+    const element = rail.current;
+    if (!element) return;
+    let onScreen = true;
+    const update = () => { element.dataset.visible = String(onScreen && !document.hidden); };
+    const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; update(); }, { rootMargin:'60px' });
+    observer?.observe(element);
+    document.addEventListener('visibilitychange', update);
+    update();
+    return () => { observer?.disconnect(); document.removeEventListener('visibilitychange', update); };
+  }, [shouldLoop, visibleFeatured.length]);
   const markets = nativeMarketIds.flatMap(id => {
     const chain = networks.find(item => item.id === id);
     return chain ? [chain] : [];
@@ -49,14 +63,23 @@ export function HomeNetworkOverview({ children }: { children: ReactNode }) {
   return <>
     <section className="home-network-section" id="networks" aria-labelledby="home-networks-title">
       <div className="home-container home-network-wrap">
-        <div className="home-network-heading">
-          <div><h2 id="home-networks-title">Explore the network ecosystem</h2><p>{status === 'ready' ? `${networks.length} mainnet networks in the trading catalog` : status === 'loading' ? 'Checking current network coverage…' : 'Network examples · live catalog unavailable'}</p></div>
-          <button className="home-secondary home-network-button" ref={browse} type="button" aria-haspopup="dialog" onClick={open}> <Globe2 size={17}/> View networks <ArrowUpRight size={16}/></button>
+        <div className="home-network-card">
+          <div className="home-network-heading">
+            <div><h2 id="home-networks-title">Explore the network ecosystem</h2><p aria-live="polite">{status === 'ready' ? `${networks.length} mainnet networks in the trading catalog` : status === 'loading' ? 'Checking current network coverage…' : 'Network examples · live catalog unavailable'}</p></div>
+            <div className="home-network-actions">
+              {shouldLoop && <button className="home-network-motion" type="button" onClick={() => setPaused(value => !value)} aria-pressed={paused} aria-label={paused ? 'Resume network animation' : 'Pause network animation'} title={paused ? 'Resume animation' : 'Pause animation'}>{paused ? <Play size={17}/> : <Pause size={17}/>}</button>}
+              <button className="home-secondary home-network-button" ref={browse} type="button" aria-haspopup="dialog" onClick={open}> <Globe2 size={17}/> View networks <ArrowUpRight size={16}/></button>
+            </div>
+          </div>
+          {visibleFeatured.length > 0 && <div className="home-network-rail" ref={rail} data-loop={shouldLoop} data-paused={paused} data-visible="false" aria-label={status === 'ready' ? 'Featured supported networks' : 'Featured network examples'}>
+            <div className="home-network-track">
+              {[false, ...(shouldLoop ? [true] : [])].map(duplicate => <ul className="home-network-group" key={String(duplicate)} aria-hidden={duplicate || undefined}>
+                {visibleFeatured.map(network => <li className="home-network-logo" key={network.id}><Image src={network.logo} alt="" width={38} height={38} unoptimized/><span>{network.name}</span></li>)}
+              </ul>)}
+            </div>
+          </div>}
+          {status === 'ready' && !networks.length && <p className="home-data-message">No eligible networks were returned by the catalog.</p>}
         </div>
-        {visibleFeatured.length > 0 && <div className="home-network-strip" aria-label={status === 'ready' ? 'Featured supported networks' : 'Featured network examples'}>
-          {visibleFeatured.map(network => <div className="home-network-chip" key={network.id}><Image src={network.logo} alt="" width={34} height={34} unoptimized/><span>{network.name}</span></div>)}
-        </div>}
-        {status === 'ready' && !networks.length && <p className="home-data-message">No eligible networks were returned by the catalog.</p>}
       </div>
     </section>
     {children}

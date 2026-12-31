@@ -1,22 +1,50 @@
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, ArrowLeftRight, ChevronRight, Droplets, Landmark, ListFilter, ShieldCheck, Wallet, CheckCircle2, Route, BookOpen, Layers3, Plus, } from 'lucide-react';
-import { AppHeader, AppFooter } from './app-header';
+import Image from 'next/image';
+import { ArrowRight, ArrowUpRight, ArrowLeftRight, ChevronRight, Droplets, Landmark, ListFilter, ShieldCheck, Wallet, CheckCircle2, Route, BookOpen, Layers3, Plus, Clock3, Target, } from 'lucide-react';
+import { BrandLink, AppFooter } from './app-header';
+import { nativeVaults } from '@/lib/native-vaults';
 import { NetworkArt } from './home/network-art';
 import { HomeNetworkOverview } from './home/network-overview';
 import './home/home.css';
 
 const products = [
-  { id: 'trade', title: 'Swap & bridge', description: 'Compare available routes before trading. Exchange tokens on one network or move supported assets across chains.', label:'Start swapping', provider: 'LI.FI routing', href:'/swap', icon:ArrowLeftRight, points:['Route comparison', 'Cross-chain transfers'] },
-  { id: 'earn', title: 'Earn', description: 'Access Ethereum savings vaults. Review available rates, deposit stablecoins, and manage your vault shares.', label:'Explore vaults', provider: 'Sky · Spark', href:'/earn', icon:Landmark, points:['USDS, USDC and USDT vaults', 'Ethereum'] },
-  { id: 'liquidity', title: 'Liquidity', description: 'Create concentrated or full-range positions, adjust your liquidity and collect available trading fees.', label:'Manage positions', provider: 'Uniswap V3', href:'/liquidity', icon:Droplets, points:['Ethereum and Base', 'Custom price ranges'] },
-  { id: 'orders', title: 'Orders', description: 'Set a minimum exchange price with limit orders or spread execution over time using TWAP.', label:'Place an order', provider: 'CoW Protocol', href:'/orders', icon:ListFilter, points:['Ethereum, Base and Arbitrum', 'Order history and cancellation'] },
+  { id: 'trade', title: 'Swap & bridge', description: 'Compare routes to exchange tokens on one network or move assets across chains.', label:'Start swapping', provider: 'LI.FI', href:'/swap', detail:'Same-chain and cross-chain routes' },
+  { id: 'earn', title: 'Earn', description: 'Deposit stablecoins into Ethereum savings vaults and manage your vault shares.', label:'Explore vaults', provider: 'Sky · Spark', href:'/earn', detail:'Three verified Ethereum vaults' },
+  { id: 'liquidity', title: 'Liquidity', description: 'Choose a full or custom price range, manage positions and collect available fees.', label:'Manage positions', provider: 'Uniswap V3', href:'/liquidity', detail:'Ethereum and Base' },
+  { id: 'orders', title: 'Orders', description: 'Choose your minimum exchange price or spread a trade over time with TWAP.', label:'Place an order', provider: 'CoW Protocol', href:'/orders', detail:'Native limits on Ethereum, Base and Arbitrum' },
 ] as const;
 
+function HomeHeader() {
+  return <header className="home-header"><div className="home-container home-header-inner"><BrandLink/><Link href="/swap" className="home-secondary home-header-launch" prefetch={false}>Launch app <ArrowUpRight size={17}/></Link></div></header>;
+}
+
+function ChainLogo({name, file}:{name:string;file:string}) {
+  return <span className="home-diagram-chain"><Image src={`/home/networks/${file}.svg`} width={40} height={40} alt="" unoptimized/><span>{name}</span></span>;
+}
+
+const vaultAssetLogos : Record<string, string> = {
+  '0xdc035d45d973e3ec169d2276ddab16f1e407384f': '/home/tokens/usds.webp',
+  '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48': '/home/tokens/usdc.png',
+  '0xdac17f958d2ee523a2206206994597c13d831ec7': '/home/tokens/usdt.png',
+};
+
 function ProductVisual({type}:{type: typeof products[number]['id']}) {
-  if(type==='trade') return <div className="home-product-visual home-visual-trade" aria-hidden="true"><div className="home-trade-orb home-trade-orb-a"><ArrowRight size={25}/></div><div className="home-trade-orb home-trade-orb-b"><ArrowRight size={25}/></div><div className="home-visual-trade-line"/><div className="home-visual-trade-line home-visual-trade-line-2"/></div>;
-  if(type==='earn') return <div className="home-product-visual home-visual-earn" aria-hidden="true"><div className="home-earn-platform"/><div className="home-earn-platform"/><div className="home-earn-platform"/><div className="home-earn-symbol"><Landmark size={34}/></div></div>;
-  if(type==='liquidity') return <div className="home-product-visual home-visual-liquidity" aria-hidden="true"><div className="home-liquid-axis"/>{[25,42,64,90,72,45,27].map((height,i)=><i key={i} style={{height:`${height}%`}}/>)}<div className="home-liquid-zone"/></div>;
-  return <div className="home-product-visual home-visual-orders" aria-hidden="true"><div className="home-order-line"/><div className="home-order-line"/><div className="home-order-line"/><div className="home-order-target"><div/></div></div>;
+  if(type==='trade') return <figure className="home-feature-visual home-feature-route" aria-label="Cross-chain routing illustration from Ethereum through a route to Base">
+    <div className="home-diagram-route"><ChainLogo name="Ethereum" file="ethereum"/><div className="home-route-connector"><span/><i/><Route size={22}/><i/><span/></div><ChainLogo name="Base" file="base"/></div>
+    <figcaption>Cross-chain route illustration</figcaption>
+  </figure>;
+  if(type==='earn') return <figure className="home-feature-visual home-feature-vaults" aria-label="USDS, USDC and USDT deposits receive sUSDS, spUSDC and spUSDT shares respectively">
+    <div className="home-vault-visuals">{nativeVaults.map(vault=><div key={vault.address} className="home-vault-visual"><span className="home-vault-asset">{vaultAssetLogos[vault.asset.toLowerCase()] ? <Image src={vaultAssetLogos[vault.asset.toLowerCase()]} width={34} height={34} alt="" unoptimized/> : <span className="home-vault-logo-fallback" aria-hidden="true">{vault.assetSymbol.slice(0,2)}</span>}<strong>{vault.assetSymbol}</strong></span><span className="home-vault-flow" aria-hidden="true">↓</span><span className="home-vault-share">{vault.symbol}</span></div>)}</div>
+    <figcaption>Deposit assets · Receive vault shares</figcaption>
+  </figure>;
+  if(type==='liquidity') return <figure className="home-feature-visual home-feature-range" aria-label="Illustration of a concentrated liquidity position between a lower and upper price">
+    <div className="home-range-bands" aria-hidden="true"><div className="home-range-selection"/>{[24,34,43,57,79,92,80,59,46,32,23].map((height,i)=><i key={i} data-in-range={i>=3&&i<=7} style={{height:`${height}%`}}/>)}<div className="home-range-baseline"/></div>
+    <div className="home-range-labels"><span>Lower price</span><span>Selected range</span><span>Upper price</span></div><figcaption>Concentrated liquidity illustration</figcaption>
+  </figure>;
+  return <figure className="home-feature-visual home-feature-orders" aria-label="Limit orders specify a target price. TWAP executes in timed slices.">
+    <div className="home-order-diagrams"><div className="home-order-diagram"><div className="home-order-label"><Target size={17}/><strong>Limit</strong></div><div className="home-limit-track"><i/><i/><i/><span/></div><span>Target price</span></div><div className="home-order-diagram"><div className="home-order-label"><Clock3 size={17}/><strong>TWAP</strong></div><div className="home-twap-track"><i/><i/><i/><i/></div><span>Timed slices</span></div></div>
+    <figcaption>Two ways to plan execution</figcaption>
+  </figure>;
 }
 
 function Products() {
@@ -24,8 +52,9 @@ function Products() {
     <div className="home-section-heading"><div><h2 id="home-products-title">Your onchain toolkit.</h2></div><p>Trading, saving and liquidity tools, with the execution details you need before signing.</p></div>
     <div className="home-products-grid">
       {products.map(product=><Link href={product.href} className={`home-product-card home-product-${product.id}`} key={product.id} prefetch={false}>
-        <div className="home-product-top"><span className="home-product-icon"><product.icon size={22} strokeWidth={1.8}/></span><span className="home-product-provider">{product.provider}</span></div>
-        <div className="home-product-content"><div><h3>{product.title}</h3><p>{product.description}</p><ul>{product.points.map(point=><li key={point}><span/>{point}</li>)}</ul></div><ProductVisual type={product.id}/></div>
+        <div className="home-product-top"><h3>{product.title}</h3><span className="home-product-provider">{product.provider}</span></div>
+        <ProductVisual type={product.id}/>
+        <div className="home-product-copy"><p>{product.description}</p><span className="home-product-detail"><CheckCircle2 size={14}/>{product.detail}</span></div>
         <div className="home-product-link">{product.label}<ArrowUpRight size={19}/></div>
       </Link>)}
     </div>
@@ -34,7 +63,7 @@ function Products() {
 export function HomePage() {
   return <div className="app-shell home-shell">
     <a className="skip-link" href="#home-main">Skip to content</a>
-    <AppHeader active="home"/>
+    <HomeHeader/>
     <main id="home-main">
       <section className="home-hero" aria-labelledby="home-title">
         <div className="home-container home-hero-inner">
