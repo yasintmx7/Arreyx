@@ -1,6 +1,6 @@
-import { LiquidityPage } from '@/components/liquidity-page';
+import { LiquidityWorkspace } from '@/components/liquidity-workspace';
 import { pageMetadata } from '@/lib/page-metadata';
 
-export const metadata = pageMetadata('Liquidity', 'Create, review, and manage real Uniswap V3 liquidity positions.', '/liquidity');
+export const metadata = pageMetadata('Liquidity', 'Discover and compare multi-protocol pools, add liquidity and manage positions.', '/liquidity');
 
-export default function LiquidityRoute() { return <LiquidityPage />; }
+export default function LiquidityRoute() { return <LiquidityWorkspace />; }

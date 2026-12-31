@@ -9,8 +9,8 @@ import './home/home.css';
 
 const products = [
   { id: 'trade', title: 'Swap & bridge', description: 'Compare routes to exchange tokens on one network or move assets across chains.', label:'Start swapping', provider: 'LI.FI', href:'/swap', detail:'Same-chain and cross-chain routes' },
-  { id: 'earn', title: 'Earn', description: 'Deposit stablecoins into Ethereum savings vaults and manage your vault shares.', label:'Explore vaults', provider: 'Sky · Spark', href:'/earn', detail:'Three verified Ethereum vaults' },
-  { id: 'liquidity', title: 'Liquidity', description: 'Choose a full or custom price range, manage positions and collect available fees.', label:'Manage positions', provider: 'Uniswap V3', href:'/liquidity', detail:'Ethereum and Base' },
+  { id: 'earn', title: 'Earn', description: 'Deposit stablecoins into savings and lending vaults across networks and manage your vault shares.', label:'Explore vaults', provider: 'Sky · Spark · Morpho', href:'/earn', detail:`${nativeVaults.length} vaults across Ethereum and Base` },
+  { id: 'liquidity', title: 'Liquidity', description: 'Discover pools, add liquidity, manage positions and collect available rewards.', label:'Manage positions', provider: 'Multi-protocol pools', href:'/liquidity', detail:'Six supported networks' },
   { id: 'orders', title: 'Orders', description: 'Choose your minimum exchange price or spread a trade over time with TWAP.', label:'Place an order', provider: 'CoW Protocol', href:'/orders', detail:'Native limits on Ethereum, Base and Arbitrum' },
 ] as const;
 
@@ -34,7 +34,7 @@ function ProductVisual({type}:{type: typeof products[number]['id']}) {
     <figcaption>Cross-chain route illustration</figcaption>
   </figure>;
   if(type==='earn') return <figure className="home-feature-visual home-feature-vaults" aria-label="USDS, USDC and USDT deposits receive sUSDS, spUSDC and spUSDT shares respectively">
-    <div className="home-vault-visuals">{nativeVaults.map(vault=><div key={vault.address} className="home-vault-visual"><span className="home-vault-asset">{vaultAssetLogos[vault.asset.toLowerCase()] ? <Image src={vaultAssetLogos[vault.asset.toLowerCase()]} width={34} height={34} alt="" unoptimized/> : <span className="home-vault-logo-fallback" aria-hidden="true">{vault.assetSymbol.slice(0,2)}</span>}<strong>{vault.assetSymbol}</strong></span><span className="home-vault-flow" aria-hidden="true">↓</span><span className="home-vault-share">{vault.symbol}</span></div>)}</div>
+    <div className="home-vault-visuals">{nativeVaults.slice(0,3).map(vault=><div key={vault.address} className="home-vault-visual"><span className="home-vault-asset">{vaultAssetLogos[vault.asset.toLowerCase()] ? <Image src={vaultAssetLogos[vault.asset.toLowerCase()]} width={34} height={34} alt="" unoptimized/> : <span className="home-vault-logo-fallback" aria-hidden="true">{vault.assetSymbol.slice(0,2)}</span>}<strong>{vault.assetSymbol}</strong></span><span className="home-vault-flow" aria-hidden="true">↓</span><span className="home-vault-share">{vault.symbol}</span></div>)}</div>
     <figcaption>Deposit assets · Receive vault shares</figcaption>
   </figure>;
   if(type==='liquidity') return <figure className="home-feature-visual home-feature-range" aria-label="Illustration of a concentrated liquidity position between a lower and upper price">
@@ -76,12 +76,12 @@ export function HomePage() {
           </div>
           <div className="home-hero-visual"><NetworkArt/></div>
         </div>
-        <div className="home-hero-lower home-container"><a href="#products" className="home-discover"><span>Explore ArreyX</span><ChevronRight size={16}/></a><span className="home-hero-caption">Swap · Earn · Liquidity · Orders</span></div>
+        <div className="home-hero-lower home-container"><a href="#products" className="home-discover"><span>Explore products</span><ChevronRight size={16}/></a><span className="home-hero-caption">Swap · Earn · Liquidity · Orders</span></div>
       </section>
       <HomeNetworkOverview><Products/></HomeNetworkOverview>
       <section className="home-protocol-section home-container" aria-labelledby="home-protocol-title">
         <div className="home-protocol-copy"><h2 id="home-protocol-title">Built on established protocols.</h2><p>Each feature uses its own integration. Review the relevant provider, network and transaction details before you sign.</p><Link href="/docs/how-it-works" className="home-text-link">How execution works <ArrowUpRight size={16}/></Link></div>
-        <div className="home-protocol-list"><Link href="/docs/swap"><span className="home-protocol-symbol"><ArrowLeftRight size={22}/></span><div><strong>LI.FI</strong><span>Swap and bridge routing</span></div><ChevronRight size={17}/></Link><Link href="/docs/liquidity"><span className="home-protocol-symbol"><Droplets size={22}/></span><div><strong>Uniswap V3</strong><span>Liquidity positions</span></div><ChevronRight size={17}/></Link><Link href="/earn"><span className="home-protocol-symbol"><Landmark size={22}/></span><div><strong>Sky & Spark</strong><span>Savings vaults</span></div><ChevronRight size={17}/></Link><Link href="/docs/orders"><span className="home-protocol-symbol"><ListFilter size={22}/></span><div><strong>CoW Protocol</strong><span>Limit and TWAP orders</span></div><ChevronRight size={17}/></Link></div>
+        <div className="home-protocol-list"><Link href="/docs/swap"><span className="home-protocol-symbol"><ArrowLeftRight size={22}/></span><div><strong>LI.FI</strong><span>Swap and bridge routing</span></div><ChevronRight size={17}/></Link><Link href="/docs/liquidity"><span className="home-protocol-symbol"><Droplets size={22}/></span><div><strong>Multi-protocol liquidity</strong><span>Uniswap, Aerodrome, PancakeSwap, Curve & Velodrome</span></div><ChevronRight size={17}/></Link><Link href="/earn"><span className="home-protocol-symbol"><Landmark size={22}/></span><div><strong>Sky, Spark & Morpho</strong><span>Savings vaults</span></div><ChevronRight size={17}/></Link><Link href="/docs/orders"><span className="home-protocol-symbol"><ListFilter size={22}/></span><div><strong>CoW Protocol</strong><span>Limit and TWAP orders</span></div><ChevronRight size={17}/></Link></div>
       </section>
       <section className="home-process-section home-container" aria-labelledby="home-how-title">
         <div className="home-section-heading"><div><h2 id="home-how-title">From wallet to transaction.</h2></div><Link href="/docs/quickstart" className="home-text-link"><BookOpen size={17}/> Read the guide <ArrowUpRight size={17}/></Link></div>
