@@ -1,176 +1,111 @@
-'use client';
-
 import Link from 'next/link';
 import Image from 'next/image';
-import dynamic from 'next/dynamic';
-import localFont from 'next/font/local';
-import { useEffect, useRef, useState } from 'react';
-import { Activity, Check, ArrowDown, ArrowDownUp, ArrowRight, ArrowUpRight, ChevronDown, Droplets, GitBranch, History, ListFilter, Menu, Search, ShieldCheck, Wallet, X, Landmark, Layers3, ScanLine } from 'lucide-react';
-import styles from './home/home.module.css';
-import { WalletHeaderControl } from './wallet-header-control';
+import { ArrowRight, ArrowUpRight, ArrowLeftRight, ChevronRight, Droplets, Landmark, ListFilter, ShieldCheck, Wallet, CheckCircle2, Route, BookOpen, Layers3, Plus, Clock3, Target, } from 'lucide-react';
+import { BrandLink, AppFooter } from './app-header';
+import { nativeVaults } from '@/lib/native-vaults';
+import { NetworkArt } from './home/network-art';
+import { HomeNetworkOverview } from './home/network-overview';
+import './home/home.css';
 
-const displayFont = localFont({ src: '../../public/home/fonts/space-grotesk-latin.woff2', weight: '400 700', variable: '--home-display', display: 'swap' });
-const bodyFont = localFont({ src: '../../public/home/fonts/manrope-latin.woff2', weight: '400 800', variable: '--home-body', display: 'swap' });
-const MarketChart = dynamic(() => import('./home/market-chart'), { ssr: false, loading: () => <ChartPlaceholder /> });
-const nativeToken = '0x0000000000000000000000000000000000000000';
-const networks = [
-  { name: 'Ethereum', file: 'ethereum' }, { name: 'Arbitrum', file: 'arbitrum' },
-  { name: 'Base', file: 'base' }, { name: 'OP Mainnet', file: 'optimism' },
-  { name: 'Polygon', file: 'polygon' }, { name: 'Avalanche', file: 'avalanche' },
-  { name: 'Solana', file: 'solana' }, { name: 'BNB Chain', file: 'bsc' },
-];
-const destinations = [
-  { name: 'Arbitrum', file: 'arbitrum', chainId: 42161, label: 'Arbitrum' },
-  { name: 'Base', file: 'base', chainId: 8453, label: 'Base' },
-  { name: 'OP Mainnet', file: 'optimism', chainId: 10, label: 'Optimism' },
-];
-const features = [
-  { title: 'Swap & bridge', icon: ArrowDownUp, href: '/swap', copy: 'Exchange tokens on one network or move assets across supported chains.', detail: 'LI.FI', scope: 'EVM & Solana', tone: 'blue', action: 'Explore routes', capabilities: ['Compare available routes and fees', 'Review minimum received before signing'] },
-  { title: 'Limit & TWAP orders', icon: ListFilter, href: '/orders', copy: 'Set your desired price or distribute execution over time.', detail: 'CoW Protocol', scope: 'Ethereum', tone: 'slate', action: 'Open orders', capabilities: ['Limit and time-weighted order modes', 'Execution depends on market conditions'] },
-  { title: 'Provide liquidity', icon: Droplets, href: '/liquidity', copy: 'Manage full-range liquidity positions on Uniswap V3.', detail: 'Uniswap V3', scope: 'Ethereum & Base', tone: 'teal', action: 'Manage liquidity', capabilities: ['Create positions and collect fees', 'Review or remove existing liquidity'] },
-  { title: 'Earn', icon: Landmark, href: '/earn', copy: 'Explore indexed vaults and review their available deposit terms.', detail: 'Vault discovery', scope: 'Ethereum', tone: 'teal', action: 'Explore vaults', capabilities: ['Review reported APY and vault TVL', 'Deposits limited to verified support'] },
-  { title: 'Token safety', icon: ShieldCheck, href: '/safety', copy: 'Inspect token risk signals and manage exact token allowances.', detail: 'GoPlus & RPC', scope: 'Supported EVM chains', tone: 'amber', action: 'Check token safety', capabilities: ['Review contract security fields', 'Inspect or revoke a token/spender pair'] },
-  { title: 'Activity', icon: History, href: '/activity', copy: 'Follow your routes and review the transactions you initiated.', detail: 'Route history', scope: 'Connected wallet', tone: 'slate', action: 'View activity', capabilities: ['Track swap and bridge progress', 'Open available transaction receipts'] },
-];
-const executionSteps = [
-  { icon: Wallet, title: 'Connect & select', copy: 'Choose your wallet, the source network, the asset and the amount.' },
-  { icon: ScanLine, title: 'Review the route', copy: 'Compare expected output, network fees, slippage and minimum received.' },
-  { icon: ShieldCheck, title: 'Approve & track', copy: 'Check the wallet request before signing and follow the result in Activity.' },
-];
-const providers = [
-  { name: 'LI.FI', href: 'https://docs.li.fi/', description: 'Swap and bridge routing' },
-  { name: 'CoW Protocol', href: 'https://docs.cow.fi/', description: 'Limit and TWAP orders' },
-  { name: 'Uniswap V3', href: 'https://docs.uniswap.org/', description: 'Liquidity position management' },
-  { name: 'GeckoTerminal', href: 'https://www.geckoterminal.com/', description: 'Historical price and volume' },
-  { name: 'GoPlus', href: 'https://gopluslabs.io/', description: 'Token risk signals' },
-];
-const faqs = [
-  { question: 'Does ArreyX hold my assets?', answer: 'No. ArreyX is a self-custodial interface. Your wallet holds your assets and requests approvals and signatures. The protocols and contracts you interact with still carry risk.' },
-  { question: 'Where do routes and market data come from?', answer: 'LI.FI supplies swap and bridge routes, CoW Protocol powers orders, Uniswap V3 powers liquidity positions, and GeckoTerminal supplies historical price and volume data.' },
-  { question: 'Which networks can I use?', answer: 'The exchange supports EVM networks and Solana. The current LI.FI catalog determines which assets and routes are available. Other features have their own provider coverage.' },
-  { question: 'Why can the final output change?', answer: 'Prices, liquidity, network fees and provider availability change. Review the minimum received, fees, approvals, recipient and final wallet request before signing. A quote is an estimate, not a guarantee.' },
-  { question: 'Where can I view my token balances?', answer: 'After connecting a compatible wallet, select the wallet control in the header to open the read-only balance drawer. You can filter assets by network and search by token. Available balances depend on the supported providers; incomplete network results are identified in the drawer.' },
-  { question: 'Can I track a transaction after signing?', answer: 'Open Activity with the wallet that initiated the route. Check the provider status and available explorer receipts; a source-chain confirmation does not always mean that a cross-chain transfer has completed.' },
-  { question: 'What should I check before approving a token?', answer: 'Check the network, exact token contract, spender and approved amount. An allowance lets that spender transfer tokens up to the approved amount. Never share your recovery phrase or private key.' },
-];
+const products = [
+  { id: 'trade', title: 'Swap & bridge', description: 'Compare routes to exchange tokens on one network or move assets across chains.', label:'Start swapping', provider: 'LI.FI', href:'/swap', detail:'Same-chain and cross-chain routes' },
+  { id: 'earn', title: 'Earn', description: 'Deposit stablecoins into Ethereum savings vaults and manage your vault shares.', label:'Explore vaults', provider: 'Sky · Spark', href:'/earn', detail:'Three verified Ethereum vaults' },
+  { id: 'liquidity', title: 'Liquidity', description: 'Choose a full or custom price range, manage positions and collect available fees.', label:'Manage positions', provider: 'Uniswap V3', href:'/liquidity', detail:'Ethereum and Base' },
+  { id: 'orders', title: 'Orders', description: 'Choose your minimum exchange price or spread a trade over time with TWAP.', label:'Place an order', provider: 'CoW Protocol', href:'/orders', detail:'Native limits on Ethereum, Base and Arbitrum' },
+] as const;
 
-function Brand() {
-  return <Link prefetch={false} className={styles.brand} href="/" aria-label="ArreyX home"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 33 18 5h8L10 33zm20 0 6-11 11 11zM27 5h12L28 17z" fill="currentColor" /></svg><span>ArreyX</span></Link>;
+function HomeHeader() {
+  return <header className="home-header"><div className="home-container home-header-inner"><BrandLink/><Link href="/swap" className="home-secondary home-header-launch" prefetch={false}>Launch app <ArrowUpRight size={17}/></Link></div></header>;
 }
-function NetworkLogo({ file, size = 28 }: { file: string; size?: number }) {
-  return <Image src={`/home/networks/${file}.svg`} alt="" width={size} height={size} unoptimized />;
+
+function ChainLogo({name, file}:{name:string;file:string}) {
+  return <span className="home-diagram-chain"><Image src={`/home/networks/${file}.svg`} width={40} height={40} alt="" unoptimized/><span>{name}</span></span>;
 }
-function ChartPlaceholder() {
-  return <div className={styles.chartLoading} role="status"><Activity size={24} /><strong>Loading market data</strong><span>Price and volume from GeckoTerminal.</span></div>;
+
+const vaultAssetLogos : Record<string, string> = {
+  '0xdc035d45d973e3ec169d2276ddab16f1e407384f': '/home/tokens/usds.webp',
+  '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48': '/home/tokens/usdc.png',
+  '0xdac17f958d2ee523a2206206994597c13d831ec7': '/home/tokens/usdt.png',
+};
+
+function ProductVisual({type}:{type: typeof products[number]['id']}) {
+  if(type==='trade') return <figure className="home-feature-visual home-feature-route" aria-label="Cross-chain routing illustration from Ethereum through a route to Base">
+    <div className="home-diagram-route"><ChainLogo name="Ethereum" file="ethereum"/><div className="home-route-connector"><span/><i/><Route size={22}/><i/><span/></div><ChainLogo name="Base" file="base"/></div>
+    <figcaption>Cross-chain route illustration</figcaption>
+  </figure>;
+  if(type==='earn') return <figure className="home-feature-visual home-feature-vaults" aria-label="USDS, USDC and USDT deposits receive sUSDS, spUSDC and spUSDT shares respectively">
+    <div className="home-vault-visuals">{nativeVaults.map(vault=><div key={vault.address} className="home-vault-visual"><span className="home-vault-asset">{vaultAssetLogos[vault.asset.toLowerCase()] ? <Image src={vaultAssetLogos[vault.asset.toLowerCase()]} width={34} height={34} alt="" unoptimized/> : <span className="home-vault-logo-fallback" aria-hidden="true">{vault.assetSymbol.slice(0,2)}</span>}<strong>{vault.assetSymbol}</strong></span><span className="home-vault-flow" aria-hidden="true">↓</span><span className="home-vault-share">{vault.symbol}</span></div>)}</div>
+    <figcaption>Deposit assets · Receive vault shares</figcaption>
+  </figure>;
+  if(type==='liquidity') return <figure className="home-feature-visual home-feature-range" aria-label="Illustration of a concentrated liquidity position between a lower and upper price">
+    <div className="home-range-bands" aria-hidden="true"><div className="home-range-selection"/>{[24,34,43,57,79,92,80,59,46,32,23].map((height,i)=><i key={i} data-in-range={i>=3&&i<=7} style={{height:`${height}%`}}/>)}<div className="home-range-baseline"/></div>
+    <div className="home-range-labels"><span>Lower price</span><span>Selected range</span><span>Upper price</span></div><figcaption>Concentrated liquidity illustration</figcaption>
+  </figure>;
+  return <figure className="home-feature-visual home-feature-orders" aria-label="Limit orders specify a target price. TWAP executes in timed slices.">
+    <div className="home-order-diagrams"><div className="home-order-diagram"><div className="home-order-label"><Target size={17}/><strong>Limit</strong></div><div className="home-limit-track"><i/><i/><i/><span/></div><span>Target price</span></div><div className="home-order-diagram"><div className="home-order-label"><Clock3 size={17}/><strong>TWAP</strong></div><div className="home-twap-track"><i/><i/><i/><i/></div><span>Timed slices</span></div></div>
+    <figcaption>Two ways to plan execution</figcaption>
+  </figure>;
 }
-function RouteCard() {
-  const [destination, setDestination] = useState(destinations[0]);
-  const [reversed, setReversed] = useState(false);
-  const ethereum = { name: 'Ethereum', file: 'ethereum', chainId: 1 };
-  const from = reversed ? destination : ethereum;
-  const to = reversed ? ethereum : destination;
-  const href = `/swap?fromChain=${from.chainId}&toChain=${to.chainId}&fromToken=${nativeToken}&toToken=${nativeToken}`;
-  return <article className={`${styles.routeCard} ui-card`} aria-label="Explore a cross-chain route">
-    <div className={styles.routeCardTop}><span><GitBranch size={18} /> Route explorer</span><small>Route preview</small></div>
-    <div className={styles.routeEndpoints}>
-      <div className={styles.routeEndpoint}><div><small>Send from</small><strong>{from.name}</strong><span>ETH · Native asset</span></div><NetworkLogo file={from.file} size={43} /></div>
-      <div className={styles.routeConnector}><span className={styles.routeLine}/><button className="ui-button ui-secondary ui-icon" type="button" onClick={() => setReversed(value => !value)} aria-label="Reverse route"><ArrowDownUp size={19}/></button><span className={styles.routeLine}/></div>
-      <div className={styles.routeEndpoint}><div><small>Receive on</small><strong>{to.name}</strong><span>ETH · Native asset</span></div><NetworkLogo file={to.file} size={43} /></div>
+
+function Products() {
+  return <section className="home-product-section home-container" id="products" aria-labelledby="home-products-title">
+    <div className="home-section-heading"><div><h2 id="home-products-title">Your onchain toolkit.</h2></div><p>Trading, saving and liquidity tools, with the execution details you need before signing.</p></div>
+    <div className="home-products-grid">
+      {products.map(product=><Link href={product.href} className={`home-product-card home-product-${product.id}`} key={product.id} prefetch={false}>
+        <div className="home-product-top"><h3>{product.title}</h3><span className="home-product-provider">{product.provider}</span></div>
+        <ProductVisual type={product.id}/>
+        <div className="home-product-copy"><p>{product.description}</p><span className="home-product-detail"><CheckCircle2 size={14}/>{product.detail}</span></div>
+        <div className="home-product-link">{product.label}<ArrowUpRight size={19}/></div>
+      </Link>)}
     </div>
-    <div className={styles.routeCardBottom}>
-      <p>{reversed ? 'Choose source network' : 'Choose destination network'}</p>
-      <div className={styles.destinationList} role="group" aria-label={reversed ? 'Choose source network' : 'Choose destination network'}>{destinations.map(item => <button key={item.chainId} className="ui-button ui-secondary ui-choice" type="button" aria-pressed={destination.chainId === item.chainId} onClick={() => setDestination(item)}><NetworkLogo file={item.file} size={20} /><span>{item.label}</span><Check className="ui-choice-check" aria-hidden="true" size={14}/></button>)}</div>
-      <Link href={href} prefetch={false} className={`${styles.routeLink} ui-button ui-primary`}>Explore route <ArrowUpRight size={19} /></Link>
-      <div className={styles.routeFacts}><span><small>Route type</small><strong>Cross-chain</strong></span><span><small>Quote &amp; fees</small><strong>Available in app</strong></span></div><p className={styles.routeNote}>Illustrative route. Live availability depends on your selected assets.</p>
-    </div>
-  </article>;
+  </section>;
 }
-
 export function HomePage() {
-  const marketSection = useRef<HTMLElement>(null);
-  const menu = useRef<HTMLDialogElement>(null);
-  const menuTrigger = useRef<HTMLButtonElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [chartVisible, setChartVisible] = useState(false);
-  useEffect(() => {
-    const desktop = window.matchMedia('(min-width: 801px)');
-    const closeOnDesktop = () => { if (desktop.matches) menu.current?.close(); };
-    desktop.addEventListener('change', closeOnDesktop);
-    return () => desktop.removeEventListener('change', closeOnDesktop);
-  }, []);
-  useEffect(() => {
-    const section = marketSection.current;
-    if (!section) return;
-    if (!('IntersectionObserver' in window)) { const frame = requestAnimationFrame(() => setChartVisible(true)); return () => cancelAnimationFrame(frame); }
-    const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) { setChartVisible(true); observer.disconnect(); } }, { rootMargin: '350px' });
-    observer.observe(section);
-    return () => observer.disconnect();
-  }, []);
-  function openMenu() { menu.current?.showModal(); setMenuOpen(true); }
-  function closeMenu() { menu.current?.close(); }
-
-  return <div className={`${styles.landing} ui-light ${displayFont.variable} ${bodyFont.variable}`}>
-    <a className={styles.skipLink} href="#home-content">Skip to content</a>
-    <header className={styles.navbar}><div className={styles.navInner}>
-      <Brand />
-      <nav className={styles.desktopNav} aria-label="Homepage navigation"><Link prefetch={false} href="/swap">Trade</Link><a href="#features">Products</a><a href="#market">Markets</a><Link prefetch={false} href="/docs">Docs</Link></nav>
-      <div className={styles.navActions}><WalletHeaderControl connectedOnly /><Link prefetch={false} className={`${styles.navCta} ui-button ui-primary`} href="/swap">Open app <ArrowUpRight size={16} /></Link><button ref={menuTrigger} className={`${styles.menuTrigger} ui-button ui-secondary ui-icon`} aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="home-mobile-menu" onClick={openMenu}><Menu size={24} /></button></div>
-    </div></header>
-    <dialog id="home-mobile-menu" ref={menu} className={styles.mobileMenu} aria-label="Homepage navigation" onClose={() => { setMenuOpen(false); menuTrigger.current?.focus(); }} onClick={event => { if (event.target === event.currentTarget) closeMenu(); }}>
-      <div className={styles.mobileMenuTop}><strong>Explore ArreyX</strong><button className="ui-button ui-secondary ui-icon" onClick={closeMenu} aria-label="Close navigation"><X size={22} /></button></div>
-      <nav><Link prefetch={false} href="/swap" onClick={closeMenu}>Trade <ArrowUpRight size={17} /></Link><a href="#features" onClick={closeMenu}>Products <ArrowDown size={17} /></a><a href="#market" onClick={closeMenu}>Markets <ArrowDown size={17} /></a><Link prefetch={false} href="/docs" onClick={closeMenu}>Documentation <ArrowUpRight size={17} /></Link></nav>
-    </dialog>
-    <main id="home-content" className={styles.main}>
-      <section className={`${styles.container} ${styles.hero}`} aria-labelledby="home-title">
-        <div className={styles.heroCopy}><div className={styles.heroLabel}><span/> SELF-CUSTODIAL TRADING</div><h1 id="home-title">Move across<br/> chains.<br/><em>Keep control.</em></h1><p className={styles.heroDescription}>Swap tokens, move across networks, place advanced orders and manage liquidity from one self-custodial workspace.</p><div className={styles.heroActions}><Link prefetch={false} className={`${styles.primaryButton} ui-button ui-primary`} href="/swap">Start trading <ArrowUpRight size={22}/></Link><Link prefetch={false} className={`${styles.heroDocs} ui-button ui-secondary`} href="/docs">Read the docs <ArrowRight size={18}/></Link></div><div className={styles.heroNote}><ShieldCheck size={18}/> No custody. Every transaction needs your approval.</div></div>
-        <div className={styles.heroStage}><div className={styles.stageTop}><span><span/> CROSS-CHAIN</span><span>ETHEREUM & L2</span></div><RouteCard/><div className={styles.stageFooter}><span>Route provider: LI.FI</span><ArrowDownUp size={17}/></div></div>
-      </section>
-      <section id="networks" className={`${styles.container} ${styles.networkSection}`} aria-labelledby="network-title">
-        <div className={styles.networkHeading}>
-          <div><h2 id="network-title">Explore supported networks</h2><p>Examples from the exchange catalog. Routes and assets depend on live provider availability.</p></div>
-          <Link prefetch={false} href="/docs/networks" className={`${styles.networkLink} ui-button ui-secondary`}>Network coverage <ArrowUpRight size={15} /></Link>
+  return <div className="app-shell home-shell">
+    <a className="skip-link" href="#home-main">Skip to content</a>
+    <HomeHeader/>
+    <main id="home-main">
+      <section className="home-hero" aria-labelledby="home-title">
+        <div className="home-container home-hero-inner">
+          <div className="home-hero-copy">
+            <div className="home-hero-kicker"><span/> Multichain exchange</div>
+            <h1 id="home-title">Trade across chains.<br/><span>Stay in control.</span></h1>
+            <p className="home-hero-description">Swap, bridge, earn and manage your onchain positions. Access DeFi across networks, directly from your wallet.</p>
+            <Link href="/swap" className="home-primary home-launch">Start trading <ArrowUpRight size={21}/></Link>
+            <div className="home-hero-assurances"><span><ShieldCheck size={17}/> Self-custodial</span><span><Route size={17}/> Live routes</span><span><Wallet size={17}/> Wallet-approved</span></div>
+          </div>
+          <div className="home-hero-visual"><NetworkArt/></div>
         </div>
-        <div className={styles.networkGrid}>{networks.map(network => <div className={styles.networkItem} key={network.name}><NetworkLogo file={network.file} size={28}/><span>{network.name}</span></div>)}</div>
+        <div className="home-hero-lower home-container"><a href="#products" className="home-discover"><span>Explore ArreyX</span><ChevronRight size={16}/></a><span className="home-hero-caption">Swap · Earn · Liquidity · Orders</span></div>
       </section>
-      <section id="features" className={`${styles.container} ${styles.section} ${styles.featureSection}`} aria-labelledby="features-title">
-        <div className={styles.sectionHeading}><h2 id="features-title">Your onchain<br/> trading toolkit.</h2><p>Compare routes, manage liquidity, review vaults and track transactions using purpose-built tools.</p></div>
-        <div className={styles.featureGrid}>
-          {features.map(feature => (
-            <Link prefetch={false} className={`${styles.featureCard} ui-card`} data-card-tone={feature.tone} key={feature.title} href={feature.href}>
-              <div className={styles.featureTop}><span><feature.icon size={25} strokeWidth={1.7}/></span><small>{feature.scope}</small></div>
-              <div className={styles.featureDescription}><h3>{feature.title}</h3><p>{feature.copy}</p></div>
-              <ul className={styles.featureCapabilities}>{feature.capabilities.map(capability => <li key={capability}><Check size={16} strokeWidth={2} aria-hidden="true"/><span>{capability}</span></li>)}</ul>
-              <div className={styles.featureBottom}><span><small>{feature.detail}</small><strong>{feature.action}</strong></span><ArrowUpRight size={21} /></div>
-            </Link>
-          ))}
+      <HomeNetworkOverview><Products/></HomeNetworkOverview>
+      <section className="home-protocol-section home-container" aria-labelledby="home-protocol-title">
+        <div className="home-protocol-copy"><h2 id="home-protocol-title">Built on established protocols.</h2><p>Each feature uses its own integration. Review the relevant provider, network and transaction details before you sign.</p><Link href="/docs/how-it-works" className="home-text-link">How execution works <ArrowUpRight size={16}/></Link></div>
+        <div className="home-protocol-list"><Link href="/docs/swap"><span className="home-protocol-symbol"><ArrowLeftRight size={22}/></span><div><strong>LI.FI</strong><span>Swap and bridge routing</span></div><ChevronRight size={17}/></Link><Link href="/docs/liquidity"><span className="home-protocol-symbol"><Droplets size={22}/></span><div><strong>Uniswap V3</strong><span>Liquidity positions</span></div><ChevronRight size={17}/></Link><Link href="/earn"><span className="home-protocol-symbol"><Landmark size={22}/></span><div><strong>Sky & Spark</strong><span>Savings vaults</span></div><ChevronRight size={17}/></Link><Link href="/docs/orders"><span className="home-protocol-symbol"><ListFilter size={22}/></span><div><strong>CoW Protocol</strong><span>Limit and TWAP orders</span></div><ChevronRight size={17}/></Link></div>
+      </section>
+      <section className="home-process-section home-container" aria-labelledby="home-how-title">
+        <div className="home-section-heading"><div><h2 id="home-how-title">From wallet to transaction.</h2></div><Link href="/docs/quickstart" className="home-text-link"><BookOpen size={17}/> Read the guide <ArrowUpRight size={17}/></Link></div>
+        <div className="home-process-grid">
+          <article><span className="home-process-icon"><Wallet size={26} strokeWidth={1.7}/></span><h3>Connect your wallet</h3><p>Use a compatible wallet and pick your assets and network. ArreyX does not hold your funds.</p></article>
+          <article><span className="home-process-icon"><Layers3 size={26} strokeWidth={1.7}/></span><h3>Review the details</h3><p>Compare available routes, costs and minimum output, or review the terms of your selected action.</p></article>
+          <article><span className="home-process-icon"><CheckCircle2 size={26} strokeWidth={1.7}/></span><h3>Approve and follow</h3><p>Sign only the transaction you approve, then track available receipts and order status in Activity.</p></article>
+        </div>
+        <div className="home-final-actions"><Link href="/activity" className="home-secondary">View activity <ArrowRight size={17}/></Link><Link href="/risk" className="home-risk-link"><ShieldCheck size={16}/> Understand the risks</Link></div>
+      </section>
+      <section className="home-faq-section home-container" aria-labelledby="home-faq-title">
+        <div><h2 id="home-faq-title">Before you trade.</h2><p>Get the essentials, or explore the full documentation.</p><Link className="home-text-link" href="/docs">Read documentation <ArrowUpRight size={17}/></Link></div>
+        <div className="home-faq-list">
+          <details><summary>Do I need to create an account?<Plus size={19}/></summary><p>No ArreyX account is required. Connect a compatible wallet to use trading tools. Never share your seed phrase or private key.</p></details>
+          <details><summary>Which networks are supported?<Plus size={19}/></summary><p>The network directory above reflects the live trading catalog. Orders, liquidity and savings have separate protocol-specific coverage. See the <Link href="/docs/networks">network guide</Link> before selecting a chain.</p></details>
+          <details><summary>What fees will I pay?<Plus size={19}/></summary><p>Review available quote details, network gas, provider fees and estimated output before approving. Actual costs vary by token, network and route.</p></details>
+          <details><summary>Can I earn or provide liquidity without risk?<Plus size={19}/></summary><p>No. Smart-contract, market, stablecoin and impermanent-loss risks may apply. Review each position and <Link href="/risk">the risk disclosure</Link>; returns are not guaranteed.</p></details>
+          <details><summary>Where can I see my wallet balances and transactions?<Plus size={19}/></summary><p>Connect your wallet in the app and use the wallet control to open balances. Open <Link href="/activity">Activity</Link> for available transaction records and order status.</p></details>
         </div>
       </section>
-      <section className={`${styles.container} ${styles.section} ${styles.workflowSection}`} aria-labelledby="workflow-title">
-        <div className={styles.sectionHeading}><h2 id="workflow-title">From route to receipt.</h2><Link prefetch={false} className={`${styles.textLink} ui-button ui-secondary`} href="/docs/quickstart">Read the quickstart <ArrowRight size={17}/></Link></div>
-        <ol className={styles.workflowGrid}>{executionSteps.map((step, index) => <li key={step.title}><div className={styles.workflowTop}><span><step.icon size={24} strokeWidth={1.7}/></span><span className={styles.stepNumber}>Step {index + 1}</span></div><h3>{step.title}</h3><p>{step.copy}</p></li>)}</ol>
+      <section className="home-close-section">
+        <div className="home-container home-close-inner"><div><h2>Ready to make your next move?</h2><p>Open the exchange. Review your route. Trade on your terms.</p></div><Link href="/swap" className="home-primary">Start trading <ArrowUpRight size={20}/></Link></div>
       </section>
-      <section id="market" ref={marketSection} className={`${styles.container} ${styles.section} ${styles.marketSection}`} aria-labelledby="market-title">
-        <div className={styles.marketIntro}><span className={styles.marketIcon}><Activity size={27}/></span><h2 id="market-title">Read the market.<br/>Then act.</h2><p>Explore WETH price movement and trading volume before choosing your next trade.</p><Link prefetch={false} className={`${styles.textLink} ui-button ui-secondary`} href="/swap">Open trading <ArrowUpRight size={18}/></Link></div>
-        <div className={`${styles.marketPanel} ui-card`}>{chartVisible ? <MarketChart/> : <ChartPlaceholder/>}</div>
-      </section>
-      <section className={`${styles.container} ${styles.section} ${styles.securitySection}`} aria-labelledby="security-title">
-        <div className={styles.securityCopy}><ShieldCheck size={34} strokeWidth={1.5}/><h2 id="security-title">Your wallet.<br/>Your final say.</h2><p>Your assets stay in your wallet. ArreyX prepares requests, but you review each approval and signature. We never ask for your private key or recovery phrase.</p><Link prefetch={false} className={`${styles.heroDocs} ui-button ui-secondary`} href="/risk">Understand the risks <ArrowRight size={17}/></Link></div>
-        <div className={styles.walletPanel}>
-          <div className={styles.walletPanelHeader}><Wallet size={24}/><div><h3>Wallet balance drawer</h3><p>Available from the header after connecting</p></div></div>
-          <div className={styles.walletFeature}><Layers3 size={21}/><div><strong>Assets across supported networks</strong><p>View known token balances, amounts and available USD values.</p></div></div>
-          <div className={styles.walletFeature}><Search size={21}/><div><strong>Find an asset quickly</strong><p>Search by token or network and filter the asset list.</p></div></div>
-          <div className={styles.walletFeature}><ShieldCheck size={21}/><div><strong>Read-only by design</strong><p>Refresh or hide balances without requesting a transaction signature.</p></div></div>
-          <p className={styles.walletPanelNote}>Coverage varies by network and balance provider.</p>
-        </div>
-      </section>
-      <section className={`${styles.container} ${styles.section} ${styles.providerSection}`} aria-labelledby="providers-title">
-        <div className={styles.sectionHeading}><h2 id="providers-title">Protocols behind the tools.</h2><p>ArreyX integrates established providers. Availability and execution remain subject to their networks, contracts and services.</p></div>
-        <div className={styles.providerGrid}>{providers.map(provider => <a key={provider.name} href={provider.href} target="_blank" rel="noopener noreferrer"><strong>{provider.name}<ArrowUpRight size={16}/></strong><span>{provider.description}</span></a>)}</div>
-        <Link prefetch={false} className={`${styles.providerLink} ui-button ui-secondary`} href="/docs/status">View service status <ArrowRight size={17}/></Link>
-      </section>
-      <section id="faq" className={`${styles.container} ${styles.section} ${styles.faqSection}`} aria-labelledby="faq-title"><div><h2 id="faq-title">Good to know.</h2><p>Find technical details in the <Link prefetch={false} href="/docs">documentation</Link>.</p></div><div className={styles.faqList}>{faqs.map(faq=><details key={faq.question}><summary>{faq.question}<ChevronDown size={20}/></summary><p>{faq.answer}</p></details>)}</div></section>
-      <section className={`${styles.container} ${styles.finalCta}`} aria-labelledby="cta-title"><div><h2 id="cta-title">Ready to explore a route?</h2><p>Choose your assets, compare available quotes and review the details in your wallet.</p></div><Link prefetch={false} className={`${styles.primaryButton} ui-button ui-primary`} href="/swap">Launch ArreyX <ArrowUpRight size={20}/></Link></section>
     </main>
-    <footer className={styles.footer}><div className={`${styles.container} ${styles.footerMain}`}><div className={styles.footerBrand}><Brand/><p>Self-custodial trading across networks.</p><a href="https://github.com/yasintmx7/Arreyx" target="_blank" rel="noopener noreferrer">GitHub <ArrowUpRight size={15}/></a></div><nav aria-label="Product links"><h2>Products</h2>{features.map(feature=><Link prefetch={false} key={feature.title} href={feature.href}>{feature.title}</Link>)}</nav><nav aria-label="Resources"><h2>Resources</h2><Link prefetch={false} href="/docs">Documentation</Link><Link prefetch={false} href="/support">Support</Link><a href="#faq">FAQ</a><Link prefetch={false} href="/docs/status">Service status</Link></nav><nav aria-label="Legal links"><h2>Legal</h2><Link prefetch={false} href="/risk">Risk disclosure</Link><Link prefetch={false} href="/privacy">Privacy</Link><Link prefetch={false} href="/terms">Terms</Link></nav></div><div className={`${styles.container} ${styles.footerBottom}`}><span>© {new Date().getFullYear()} ArreyX</span><p>Onchain activity involves risk. Review every wallet request.</p></div></footer>
+    <AppFooter/>
   </div>;
 }

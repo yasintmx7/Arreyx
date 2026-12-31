@@ -8,17 +8,17 @@ import { LiFiWidget, WidgetEvent, widgetEvents, type WidgetConfig, type FormFiel
 import { EthereumProvider } from '@lifi/widget-provider-ethereum';
 import { SolanaProvider } from '@lifi/widget-provider-solana';
 import { WalletManagementEvent, walletManagementEvents } from '@lifi/wallet-management';
-import { Activity, Moon, ShieldCheck, Sun, Wallet } from 'lucide-react';
+import { Activity, ShieldCheck, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { WalletBalances } from './wallet-balances';
 import { WalletHeaderControl } from './wallet-header-control';
-import { AppNavigation } from './app-navigation';
+import { AppHeader, AppFooter } from './app-header';
+import { swapWidgetTheme } from '@/lib/widget-theme';
 import { configuredRpcUrls, walletConnectProjectId } from '@/lib/network-config';
 import { DirectActivity } from './direct-activity';
 import { ProductContext } from './product-context';
 
 type View = 'swap' | 'bridge' | 'activity';
-type Theme = 'dark' | 'light';
 type TokenSelection = { fromChain: number; fromToken: string; toChain: number; toToken: string };
 
 function subscribe() { return () => {}; }
@@ -29,7 +29,6 @@ export function LiveExchange({ initialView, providerControl }: { initialView?: V
   const chainCatalog = useChainCatalog();
   const [legacyView, setLegacyView] = useState<View>('swap');
   const view = initialView ?? legacyView;
-  const [theme, setTheme] = useState<Theme>('dark');
   const [accounts, setAccounts] = useState<{ evm: string | null; solana: string | null }>({ evm: null, solana: null });
   const widgetRef = useRef<HTMLDivElement>(null);
   const [chartTokens, setChartTokens] = useState<TokenSelection>({ fromChain: 1, fromToken: '0x0000000000000000000000000000000000000000', toChain: initialView === 'bridge' ? 42161 : 1, toToken: initialView === 'bridge' ? '0x0000000000000000000000000000000000000000' : '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' });
@@ -102,20 +101,12 @@ export function LiveExchange({ initialView, providerControl }: { initialView?: V
     });
     return () => cancelAnimationFrame(frame);
   }, [view, chainCatalog.chains]);
-  useEffect(() => { const frame = requestAnimationFrame(() => { const saved = localStorage.getItem('arreyx-theme'); setTheme(saved === 'light' || saved === 'dark' ? saved : window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); }); return () => cancelAnimationFrame(frame); }, []);
   useEffect(() => {
-    const root = document.documentElement;
-    root.dataset.theme = theme;
-    root.style.colorScheme = theme;
-    // The LI.FI MUI provider uses a class-based colour scheme and persists its own
-    // mode. Keep it aligned with the app when appearance changes, without remounting
-    // the widget (which would reset the current form or route).
-    root.classList.toggle('dark', theme === 'dark');
-    root.classList.toggle('light', theme === 'light');
-    try { localStorage.setItem('li.fi-widget-mode', theme); } catch { /* theme remains usable */ }
-  }, [theme]);
+    // Appearance is intentionally fixed; never remount the widget to change colour.
+    try { localStorage.setItem('li.fi-widget-mode', 'dark'); } catch { /* optional persistence */ }
+  }, []);
   const config = useMemo<WidgetConfig>(() => ({
-    integrator: 'ArreyX', appearance: theme, variant: 'wide', mode: 'default',
+    integrator: 'ArreyX', appearance: 'dark', variant: 'compact', mode: 'default',
     defaultUI: { layout: 'cards', transactionDetailsExpanded: true },
     hiddenUI: { chainSidebar: true, appearance: true },
     fromChain: widgetDefaults.fromChain, toChain: widgetDefaults.toChain,
@@ -124,9 +115,8 @@ export function LiveExchange({ initialView, providerControl }: { initialView?: V
     providers: [EthereumProvider({ walletConnect: walletConnectProjectId ? { projectId: walletConnectProjectId } : false }), SolanaProvider()],
     chains:chainCatalog.chains.length?{allow:chainCatalog.chains.filter(c=>c.mainnet!==false&&(c.chainType==='EVM'||c.chainType==='SVM')).map(c=>c.id)}:undefined,
     sdkConfig: { rpcUrls: configuredRpcUrls },
-    theme: { container: { minWidth: 0, boxSizing: 'border-box', border: '1px solid var(--border)', borderRadius: '14px', boxShadow: '0 4px 16px #00000012' }, routesContainer: { borderRadius: '14px', boxShadow: '0 4px 16px #00000012' }, shape: { borderRadius: 10 }, components: { MuiButton: { styleOverrides: { root: { minHeight: '44px', borderRadius: '10px', transition: 'transform 200ms ease-out, opacity 200ms ease-out' } } }, MuiIconButton: { styleOverrides: { root: { minWidth: '44px', minHeight: '44px', transition: 'transform 200ms ease-out, opacity 200ms ease-out' } } } }, typography: { fontFamily: 'ArreyBody, Arial, sans-serif' }, colorSchemes: { dark: { palette: { primary: { main: '#92baff' }, secondary: { main: '#99aabd' }, background: { default: '#191f29', paper: '#232b37' }, text: { primary: '#f3f6fb', secondary: '#b6c2d0' } } }, light: { palette: { primary: { main: '#2458ad' }, secondary: { main: '#526174' }, background: { default: '#ffffff', paper: '#edf0f5' }, text: { primary: '#172333', secondary: '#526174' } } } } },
-  }), [theme, widgetDefaults,chainCatalog.chains]);
-  function toggleTheme() { const next = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('arreyx-theme', next); setTheme(next); }
+    theme: swapWidgetTheme,
+  }), [widgetDefaults,chainCatalog.chains]);
   function openWallet() {
     const button = Array.from(widgetRef.current?.querySelectorAll('button') ?? []).find(item => {
       const label = `${item.textContent ?? ''} ${item.getAttribute('aria-label') ?? ''}`;
@@ -171,7 +161,34 @@ export function LiveExchange({ initialView, providerControl }: { initialView?: V
   const subtitle = 'Review real transactions for your connected wallet.';
   const source = 'Local receipts and transaction history';
   const widget = hydrated ? <LiFiWidget key={`${view}-${widgetDefaults.fromChain}-${widgetDefaults.toChain}-${widgetDefaults.fromToken}-${widgetDefaults.toToken}`} integrator="ArreyX" config={config} /> : <Skeleton label="Loading live exchange" />;
-  return <div className="app-shell live-shell"><AppMotion /><a className="skip-link" href="#main-content">Skip to content</a><header className="header"><Link className="brand" href="/" aria-label="ArreyX home"><span className="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 33 18 5h8L10 33zm20 0 6-11 11 11zM27 5h12L28 17z" fill="currentColor" /></svg></span>Arrey<span className="brand-x">X</span></Link><AppNavigation active={view} /><div className="header-actions"><WalletHeaderControl accounts={accounts} preferred={view !== 'activity' && chartTokens.fromChain === 1151111081099710 ? 'solana' : 'evm'} onConnect={openWallet} onManage={openWallet} /><button className="theme-toggle" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button></div></header>
-    <main id="main-content" className="live-main"><div className="page-heading"><div><h1>{title}</h1><p>{view === 'activity' ? subtitle : 'Choose your assets and compare available routes.'}</p></div></div>{view === 'activity' && <ProductContext source={source} />}{providerControl}{view === 'activity' ? <div className="activity-view"><DirectActivity />{!connected && <section className="activity-connect"><span className="activity-connect-icon"><Activity size={24} /></span><h2>Connect to view LI.FI activity</h2><p>Your completed and in-progress LI.FI transactions appear here after you connect the wallet that created them.</p><button className="home-primary" onClick={openWallet}><Wallet size={17} /> Connect wallet</button></section>}<div className={`widget-wrap activity-widget${connected ? '' : ' activity-widget-hidden'}`} aria-hidden={!connected} ref={widgetRef}>{widget}</div></div> : <><div className="swap-market-layout"><div className="widget-column"><div className="widget-wrap" ref={widgetRef}>{widget}</div><WalletBalances key={chartTokens.fromChain} accounts={accounts} selection={chartTokens} /><div className="trade-actions"><Link href="/activity"><Activity size={14} /> Transaction activity</Link>{canScanSource && <Link href={safetyHref}><ShieldCheck size={14} /> Scan source token</Link>}</div></div><RouteStatus bridge={view === 'bridge'} /></div></>}</main>
-    <footer><span>© {new Date().getFullYear()} ArreyX</span><span className="tool-footer-links"><Link href="/terms">Terms</Link><Link href="/privacy">Privacy</Link><Link href="/risk">Risk</Link><Link href="/docs">Docs</Link><Link href="/support">Support</Link></span></footer></div>;
+  return <div className={`app-shell live-shell ${view === 'activity' ? 'activity-shell' : 'swap-shell'}`}>
+    <AppMotion /><a className="skip-link" href="#main-content">Skip to content</a>
+    <AppHeader active={view} wallet={<WalletHeaderControl accounts={accounts} preferred={view !== 'activity' && chartTokens.fromChain === 1151111081099710 ? 'solana' : 'evm'} onConnect={openWallet} onManage={openWallet} />} />
+    <main id="main-content" className="live-main">
+      {view === 'activity' ? <>
+        <div className="page-heading"><h1>{title}</h1><p>{subtitle}</p></div>
+        <ProductContext source={source} />{providerControl}
+        <div className="activity-view">
+          <DirectActivity />
+          {!connected && <section className="activity-connect">
+            <span className="activity-connect-icon"><Activity size={26} /></span>
+            <h2>Connect to view activity</h2>
+            <p>Your completed and in-progress LI.FI transactions appear here after you connect the wallet that created them.</p>
+            <button className="home-primary" onClick={openWallet}><Wallet size={17} /> Connect wallet</button>
+          </section>}
+          <div className={`widget-wrap activity-widget${connected ? '' : ' activity-widget-hidden'}`} aria-hidden={!connected} ref={widgetRef}>{widget}</div>
+        </div>
+      </> : <section className="swap-workspace" aria-label="Swap and bridge">
+        <h1 className="sr-only">Swap &amp; Bridge</h1>{providerControl}
+        <div className="widget-wrap swap-widget" ref={widgetRef}>{widget}</div>
+        {connected && <WalletBalances key={chartTokens.fromChain} accounts={accounts} selection={chartTokens} />}
+        <RouteStatus bridge={view === 'bridge'} />
+        <div className="trade-actions">
+          <Link href="/activity"><Activity size={15} /> Activity</Link>
+          {canScanSource && <Link href={safetyHref}><ShieldCheck size={15} /> Scan token</Link>}
+        </div>
+      </section>}
+    </main>
+    <AppFooter />
+  </div>;
 }

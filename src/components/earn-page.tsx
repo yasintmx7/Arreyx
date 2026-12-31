@@ -1,54 +1,67 @@
 'use client';
 import dynamic from 'next/dynamic';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDownLeft, ArrowUpRight, ExternalLink, Landmark, RefreshCw, X } from 'lucide-react';
+import { createPublicClient, formatUnits, getAddress, http, isAddress, type Address } from 'viem';
+import { mainnet } from 'viem/chains';
 import { ToolShell } from './tool-shell';
 import { useEvmWallet } from '@/hooks/use-evm-wallet';
-import { useChainCatalog } from '@/hooks/use-chain-catalog';
-import { ChainSelector } from './chain-selector';
+import { NetworkIcon, TokenIcon } from './token-icon';
 import { Skeleton } from './app-motion';
 import { firstVault, isVerifiedDeposit } from '@/lib/verified-vaults';
-const FundedDestination = dynamic(() => import('./funded-destination'), { ssr: false, loading: () => <Skeleton label="Loading deposit interface"/> });
-type Vault = {
-    address: string;
-    chainId: number;
-    name: string;
-    protocol: string;
-    apyPercent: number | null;
-    tvlUsd: number | null;
-    updatedAt?: string;
-    isTransactional: boolean;
-    flagged: boolean;
-    lpTokens: {
-        address: string;
-    }[];
-};
-export function EarnPage() {
-    const wallet = useEvmWallet();
-    const catalog = useChainCatalog();
-    const [chain, setChain] = useState(1);
-    const [protocol, setProtocol] = useState('');
-    const [query, setQuery] = useState('');
-    const [vaults, setVaults] = useState<Vault[]>([]);
-    const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-    const [error, setError] = useState('');
-    const [refresh, setRefresh] = useState(0);
-    const [selected, setSelected] = useState<Vault | null>(null);
-    useEffect(() => { const controller = new AbortController(); const frame = requestAnimationFrame(() => { setStatus('loading'); setVaults([]); setSelected(null); fetch(`/api/earn?chainId=${chain}`, { signal: controller.signal }).then(async (response) => { const body = await response.json().catch(() => { throw Error("Provider data is unavailable. Please try again later."); }); if (!response.ok)
-        throw Error(body.message ?? 'Earn data is unavailable.'); if (!Array.isArray(body.data))
-        throw Error('Vault data is unavailable.'); if (!controller.signal.aborted) {
-        setVaults(body.data);
-        setStatus('ready');
-    } }).catch(reason => { if (!controller.signal.aborted) {
-        setError(reason instanceof Error ? reason.message : 'Earn data is unavailable.');
-        setStatus('error');
-    } }); }); return () => { cancelAnimationFrame(frame); controller.abort(); }; }, [chain, refresh]);
-    const visible = vaults.filter(v => (!protocol || v.protocol === protocol) && `${v.name} ${v.address}`.toLowerCase().includes(query.toLowerCase()));
-    const verified = selected && isVerifiedDeposit(selected.chainId, selected.address) && selected.isTransactional && !selected.flagged && selected.lpTokens.some(token => token.address.toLowerCase() === firstVault.address.toLowerCase());
-    return <ToolShell active="earn" title="Earn" subtitle="Discover real vault data. Review the protocol, asset and withdrawal terms before depositing." account={wallet.account} onConnect={wallet.connect} wide>
- <section className="tool-panel earn-intro"><h2>Start with one verified integration</h2><p>Deposit support begins with Ethereum sUSDS, the Sky savings vault documented by Spark. Other vaults are discovery-only until their contracts and execution paths are verified. Yield changes and is not guaranteed.</p><a href={firstVault.source} target="_blank" rel="noopener noreferrer">Read the official vault documentation ↗</a></section>
- <div className="earn-controls"><ChainSelector value={chain} chains={catalog.chains.filter(c => c.id === firstVault.chainId && c.chainType === 'EVM').map(c => ({ id: c.id, name: c.name }))} onChange={id => { setChain(id); setProtocol(''); }}/><input type="search" aria-label="Search vaults" placeholder="Search vault name or address" value={query} onChange={e => setQuery(e.target.value)}/><select aria-label="Vault protocol" value={protocol} onChange={e => setProtocol(e.target.value)}><option value="">All protocols</option>{[...new Set(vaults.map(v => v.protocol))].map(name => <option key={name}>{name}</option>)}</select></div>
- {status === 'loading' && <Skeleton label="Loading live vault data"/>}{status === 'error' && <section className="tool-panel" role="status"><h2>Earn data is unavailable</h2><p>{error}</p><button className="tool-secondary-button" onClick={() => setRefresh(value => value + 1)}>Try again</button></section>}{status === 'ready' && !visible.length && <p className="pool-status">No indexed vaults match these filters.</p>}
- <div className="vault-grid">{visible.map(v => <article className="tool-panel vault-card" data-selected={selected?.address === v.address && selected?.chainId === v.chainId} key={`${v.chainId}:${v.address}`}><span>{v.protocol} · chain {v.chainId}</span><h2>{v.name}</h2><code>{v.address}</code><dl><div><dt>Reported APY</dt><dd>{v.apyPercent == null ? 'Unavailable' : `${v.apyPercent.toFixed(2)}%`}</dd></div><div><dt>Vault TVL</dt><dd>{v.tvlUsd == null ? 'Unavailable' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact' }).format(v.tvlUsd)}</dd></div></dl><p>{v.updatedAt ? `Source updated ${new Date(v.updatedAt).toLocaleString()}` : 'Update time unavailable'}</p>{v.flagged && <p className="tool-alert error">Provider flagged this vault. Deposits are unavailable.</p>}<button className="tool-secondary-button ui-choice" aria-pressed={selected?.address === v.address && selected?.chainId === v.chainId} onClick={() => setSelected(v)}>{selected?.address === v.address && selected?.chainId === v.chainId ? 'Selected vault' : 'Review vault'}</button></article>)}</div>
- {selected && <section className="tool-panel vault-review"><h2>{selected.name}</h2><p>Contract {selected.address} · chain {selected.chainId}</p>{verified ? <><p>Composer can quote funding from another supported chain. Review the returned route, fees, minimum vault tokens, spender and exact approval in the interface below. Your connected address is the recipient.</p>{wallet.account ? <FundedDestination key={`${selected.chainId}:${selected.address}:${wallet.account}`} chainId={selected.chainId} address={firstVault.address} recipient={wallet.account}/> : <button className="tool-primary" onClick={() => wallet.connect()}>Connect wallet to request a deposit route</button>}</> : <p>Deposits are not enabled for this vault. Contract verification and an executable provider route are required.</p>}</section>}
- </ToolShell>;
+import { nativeVaults, readVault, reviewVault, executeVault, vaultLimit, type VaultAction, type VaultReview, type VaultSnapshot } from '@/lib/native-vaults';
+import { executionError } from '@/lib/protocol-transaction';
+import { rpcUrlFor } from '@/lib/network-config';
+const FundedDestination=dynamic(()=>import('./funded-destination'),{ssr:false,loading:()=> <Skeleton label="Loading funding route"/>});
+type Vault = {address:string;chainId:number;name:string;protocol:string;apyPercent:number|null;tvlUsd:number|null;updatedAt?:string;isTransactional:boolean;flagged:boolean;lpTokens:{address:string}[]};
+function depositAvailable(vault:Vault){return isVerifiedDeposit(vault.chainId,vault.address)&&vault.isTransactional&&!vault.flagged&&Array.isArray(vault.lpTokens)&&vault.lpTokens.some(token=>token.address.toLowerCase()===firstVault.address.toLowerCase());}
+type Row={snapshot:VaultSnapshot|null;error?:string};
+function shortNumber(raw:bigint,decimals:number){const value=formatUnits(raw,decimals);const n=Number(value);return Number.isFinite(n)&&n>=1_000_000?new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2}).format(n):value.split('.')[0]+(value.includes('.')?'.'+value.split('.')[1].slice(0,6):'');}
+export function EarnPage(){
+ const wallet=useEvmWallet();const owner=wallet.account&&isAddress(wallet.account)?getAddress(wallet.account):undefined;
+ const client=useMemo(()=>createPublicClient({chain:mainnet,transport:http(rpcUrlFor(1),{timeout:15000,retryCount:1}),batch:{multicall:true}}),[]);
+ const [selected,setSelected]=useState(0),[action,setAction]=useState<VaultAction>('deposit'),[amount,setAmount]=useState(''),[revision,setRevision]=useState(0);
+ const [snapshots,setSnapshots]=useState<{key:string;rows:Row[]}|null>(null);
+ const [review,setReview]=useState<VaultReview|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[failed,setFailed]=useState(false),[hash,setHash]=useState<string|null>(null);
+ const [directoryOpen,setDirectoryOpen]=useState(false);
+ const lock=useRef(false),dialog=useRef<HTMLDialogElement>(null);
+ const identity=`${owner??'guest'}:${revision}`;
+ useEffect(()=>{let active=true;Promise.all(nativeVaults.map(v=>readVault(client,v,owner).then(snapshot=>({snapshot})).catch(error=>({snapshot:null,error:executionError(error).message})))).then(rows=>{if(active)setSnapshots({key:identity,rows})});return()=>{active=false}},[client,owner,identity]);
+ useEffect(()=>{const d=dialog.current;if(review&&d&&!d.open)d.showModal();if(!review&&d?.open)d.close()},[review]);
+ const rows=snapshots?.key===identity?snapshots.rows:null,vault=nativeVaults[selected],snapshot=rows?.[selected]?.snapshot;
+ const max=snapshot?vaultLimit(snapshot,action):0n,decimals=snapshot?(action==='redeem'?snapshot.shareDecimals:snapshot.assetDecimals):0;
+ const unit=action==='redeem'?vault.symbol:vault.assetSymbol;
+ function reset(){setAmount('');setReview(null);setMessage('');setHash(null);setFailed(false);}
+ function select(index:number){setSelected(index);reset();}
+ function setMode(next:VaultAction){setAction(next);reset();}
+ async function begin(){if(lock.current)return;if(!owner){await wallet.connect();return}if(!snapshot){setFailed(true);setMessage('Vault reads must succeed before reviewing a transaction.');return}
+ lock.current=true;setBusy(true);setFailed(false);setMessage('Reading the current vault preview…');setHash(null);
+ try{setReview(await reviewVault(client,vault,owner,action,amount));setMessage('')}catch(e){setFailed(true);setMessage(executionError(e).message)}finally{lock.current=false;setBusy(false)}}
+ async function submit(){if(lock.current||!review||!wallet.provider||!owner)return;const frozen=review;lock.current=true;setBusy(true);setReview(null);setFailed(false);setMessage('Verifying your wallet and network…');
+ try{if(wallet.chainId!==1)await wallet.switchChain(1);const tx=await executeVault({client,provider:wallet.provider,owner,chainId:1,network:'Ethereum',explorer:'https://etherscan.io/tx/',progress:setMessage},frozen);setHash(tx);setMessage(frozen.action==='deposit'?'Deposit confirmed. Vault shares are in your wallet.':'Withdrawal confirmed. Underlying assets were sent to your wallet.');setAmount('');setRevision(n=>n+1)}catch(e){const error=executionError(e);setFailed(true);setMessage(error.message);setHash(error.hash??null);setRevision(n=>n+1)}finally{lock.current=false;setBusy(false)}}
+ return <ToolShell active="earn" title="Earn" subtitle="Deposit directly into verified savings vaults and manage your positions." account={wallet.account} onConnect={wallet.connect} wide hideContext>
+ <div className="protocol-heading"><h2>Available vaults</h2><div><span className="order-network"><NetworkIcon id={1} name="Ethereum" size={20}/> Ethereum</span><button className="tool-secondary-button" disabled={busy} onClick={()=>setRevision(n=>n+1)}><RefreshCw size={16}/>Refresh</button></div></div>
+ <div className="earn-native-grid">{nativeVaults.map((v,i)=>{const row=rows?.[i],s=row?.snapshot;return <button key={v.address} type="button" className="tool-panel native-vault-card" aria-pressed={selected===i} disabled={busy} onClick={()=>select(i)}><div className="earn-vault-identity"><TokenIcon chainId={1} address={v.asset} name={v.assetSymbol} size={42}/><div><h3>{v.name}</h3><span>{v.protocol} · {v.symbol}</span></div></div><div className="native-vault-metrics"><div><span>Current APY</span><strong className="earn-ready">{s?.apy==null?'—':`${s.apy.toFixed(2)}%`}</strong></div><div><span>Total assets</span><strong>{s?`${shortNumber(s.totalAssets,s.assetDecimals)} ${v.assetSymbol}`:'—'}</strong></div></div><div className="native-vault-position"><span>{!row?'Reading vault…':!s?'Read unavailable':s.wallet?`Your position: ${shortNumber(s.wallet.position,s.assetDecimals)} ${v.assetSymbol}`:'Direct ERC-4626 vault'}</span><span>{selected===i?'Selected':'Manage'} <ArrowUpRight size={14}/></span></div></button>})}</div>
+ <div className="tool-grid earn-native-workspace">
+ <section className="tool-panel"><div className="liquidity-panel-heading"><div><h2>{vault.name}</h2><p className="tool-section-copy">{vault.assetSymbol} ↔ {vault.symbol}</p></div><TokenIcon chainId={1} address={vault.address} name={vault.symbol} size={38}/></div>
+ <div className="order-mode protocol-tab-group" role="group" aria-label="Vault action"><button aria-pressed={action==='deposit'} disabled={busy} onClick={()=>setMode('deposit')}><ArrowDownLeft size={16}/>Deposit</button><button aria-pressed={action==='withdraw'} disabled={busy} onClick={()=>setMode('withdraw')}><ArrowUpRight size={16}/>Withdraw</button><button aria-pressed={action==='redeem'} disabled={busy} onClick={()=>setMode('redeem')}>Redeem shares</button></div>
+ <div className="liquidity-asset-card"><div><label htmlFor="vault-amount">{action==='deposit'?'Deposit amount':action==='withdraw'?'Withdraw assets':'Redeem shares'}</label><span className="liquidity-balance">{owner&&snapshot?.wallet?`Available: ${shortNumber(max,decimals)}`:owner?'Balance unavailable':'Connect to view available balance'}</span></div><div className="liquidity-asset-input"><input id="vault-amount" inputMode="decimal" value={amount} placeholder="0.0" disabled={busy} onChange={e=>setAmount(e.target.value)}/><span className="vault-token-label"><TokenIcon chainId={1} address={action==='redeem'?vault.address:vault.asset} name={unit} size={28}/>{unit}</span></div><div className="liquidity-asset-bottom"><span>{action==='deposit'?'Receive vault shares':action==='withdraw'?'Receive exact underlying assets':'Receive underlying assets'}</span><button className="tool-secondary-button liquidity-max" disabled={busy||max===0n} onClick={()=>setAmount(formatUnits(max,decimals))}>MAX</button></div></div>
+ {owner&&wallet.chainId!==1&&<p className="tool-alert">Switch to Ethereum when continuing.</p>}{rows&& !snapshot&&<p className="tool-alert error" role="alert">Vault read unavailable. {rows[selected]?.error} Refresh to retry.</p>}
+ {owner&&snapshot?.wallet&&action!=='deposit'&&snapshot.wallet.maxRedeem<snapshot.wallet.shares&&<p className="tool-alert">Instant withdrawal liquidity is limited. Withdraw the available amount or use the official protocol for a liquidity request.</p>}
+ {message&&<div className={`tool-alert ${failed?'error':hash&&!busy?'success':''}`} role="status">{message}{hash&&<a className="tx-link" href={`https://etherscan.io/tx/${hash}`} target="_blank" rel="noopener noreferrer">View transaction <ExternalLink size={13}/></a>}</div>}{wallet.error&&<p className="tool-alert error" role="alert">{wallet.error}</p>}
+ <button className="tool-primary" disabled={busy||(!!owner&&(!snapshot||max===0n||!amount))} aria-busy={busy} onClick={begin}>{busy?'Working…':!owner?'Connect wallet':`Review ${action}`}</button>
+ </section>
+ <aside className="tool-panel"><h2 className="tool-section-title"><Landmark size={19}/>Your vault position</h2>{!rows?<Skeleton label="Reading vault"/>:<div className="position-preview"><span className="tool-section-copy">Underlying value</span><strong>{snapshot?.wallet?`${shortNumber(snapshot.wallet.position,snapshot.assetDecimals)} ${vault.assetSymbol}`:'—'}</strong><span>{snapshot?.wallet?`${shortNumber(snapshot.wallet.shares,snapshot.shareDecimals)} ${vault.symbol} shares`:'Connect your wallet to see holdings'}</span></div>}
+ <dl className="review-list"><div><dt>Rate</dt><dd>{snapshot?.apy==null?'Unavailable':`${snapshot.apy.toFixed(2)}% APY`}</dd></div><div><dt>Share conversion</dt><dd>{snapshot?`1 ${vault.symbol} ≈ ${shortNumber(snapshot.oneShare,snapshot.assetDecimals)} ${vault.assetSymbol}`:'Unavailable'}</dd></div><div><dt>Instant withdrawal limit</dt><dd>{snapshot?.wallet?`${shortNumber(snapshot.wallet.maxWithdraw,snapshot.assetDecimals)} ${vault.assetSymbol}`:'—'}</dd></div><div><dt>Approval</dt><dd>Exact deposit amount</dd></div></dl>
+ <p>Variable yield, not guaranteed. Direct vault transactions use verified ERC-4626 methods; returned amounts can change until execution. Smart contract and asset risks apply.</p><a className="tool-secondary-button" href={vault.source} target="_blank" rel="noopener noreferrer">Official vault documentation <ExternalLink size={15}/></a></aside></div>
+ <section className="tool-panel protocol-secondary"><div className="protocol-heading"><div><h2>Vault discovery & funding</h2><p>Optional LI.FI directory and funding routes. Native vaults do not rely on this service.</p></div><button className="tool-secondary-button" aria-expanded={directoryOpen} onClick={()=>setDirectoryOpen(v=>!v)}>{directoryOpen?'Hide':'Explore'}</button></div>{directoryOpen&&<EarnDirectory owner={owner} onConnect={wallet.connect}/>}</section>
+ <dialog ref={dialog} className="review-dialog" aria-labelledby="vault-review-title" onClose={()=>setReview(null)}><div className="review-dialog-head"><h2 id="vault-review-title">Review {review?.action??'vault action'}</h2><button aria-label="Close review" onClick={()=>setReview(null)}><X size={20}/></button></div>{review&&<><dl className="review-list"><div><dt>{review.action==='withdraw'?'Assets to receive':'Amount'}</dt><dd>{formatUnits(review.amount,review.action==='redeem'?review.shareDecimals:review.assetDecimals)} {review.action==='redeem'?vault.symbol:vault.assetSymbol}</dd></div><div><dt>{review.action==='withdraw'?'Estimated shares burned':'Estimated received'}</dt><dd>{formatUnits(review.output,review.action==='redeem'?review.assetDecimals:review.shareDecimals)} {review.action==='redeem'?vault.assetSymbol:vault.symbol}</dd></div><div><dt>Receiver</dt><dd>{review.owner}</dd></div><div><dt>Network</dt><dd>Ethereum</dd></div><div><dt>Vault contract</dt><dd>{review.vault}</dd></div></dl><p className="tool-alert">The standard vault method has no on-chain minimum-output argument. We recheck the preview before signing; review the wallet transaction carefully.</p><div className="review-dialog-actions"><button className="tool-secondary-button" onClick={()=>setReview(null)}>Go back</button><button className="tool-primary" disabled={busy||owner!==review.owner} onClick={submit}>Continue to wallet</button></div></>}</dialog>
+ </ToolShell>
+}
+function EarnDirectory({owner,onConnect}:{owner?:Address;onConnect:()=>unknown}){
+ const [data,setData]=useState<Vault[]|null>(null),[error,setError]=useState(''),[query,setQuery]=useState(''),[protocol,setProtocol]=useState(''),[depositOnly,setDepositOnly]=useState(false),[selected,setSelected]=useState<Vault|null>(null),[revision,setRevision]=useState(0);
+ useEffect(()=>{const controller=new AbortController();fetch('/api/earn?chainId=1',{signal:controller.signal}).then(async res=>{if(!res.ok)throw Error(res.status===401||res.status===403?'Provider authentication failed.':'Directory unavailable.');const body=await res.json();if(!Array.isArray(body.data))throw Error('Invalid directory data.');if(!controller.signal.aborted){setData(body.data.filter((v:Vault)=>v.chainId===1));setError('')}}).catch(e=>{if(!controller.signal.aborted)setError(executionError(e).message)});return()=>controller.abort()},[revision]);
+ const visible=data?.filter(v=>(!protocol||v.protocol===protocol)&&(!depositOnly||depositAvailable(v))&&`${v.name} ${v.protocol} ${v.address}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>Number(depositAvailable(b))-Number(depositAvailable(a))||(b.tvlUsd??-1)-(a.tvlUsd??-1));
+ const money=(value:number|null)=>value==null||!Number.isFinite(value)?'Unavailable':new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2}).format(value);
+ return <div className="earn-directory"><div className="earn-controls"><input type="search" aria-label="Search vaults" placeholder="Search vault or protocol" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Vault protocol" value={protocol} onChange={e=>setProtocol(e.target.value)}><option value="">All protocols</option>{[...new Set(data?.map(v=>v.protocol)??[])].sort().map(name=><option key={name}>{name}</option>)}</select><button className="tool-secondary-button ui-choice" aria-pressed={depositOnly} onClick={()=>setDepositOnly(v=>!v)}>Deposit-ready</button><button className="tool-secondary-button" onClick={()=>{setData(null);setError('');setSelected(null);setRevision(n=>n+1)}}>Refresh directory</button></div>{error?<p className="tool-alert error">{error} The direct savings vaults above remain independent.</p>:!visible?<Skeleton label="Loading directory"/>:!visible.length?<div className="pool-status"><p>No matching vaults.</p><button className="tool-secondary-button" onClick={()=>{setQuery('');setProtocol('');setDepositOnly(false)}}>Clear filters</button></div>:<div className="earn-vault-list">{visible.map(v=><article className="tool-panel earn-vault-row" key={`${v.chainId}:${v.address}`}><div className="earn-vault-identity"><TokenIcon chainId={v.chainId} address={v.address} name={v.name}/><div><h3>{v.name}</h3><span>{v.protocol}</span></div></div><div className="earn-vault-metric"><span>APY</span><strong>{v.apyPercent==null?'—':`${v.apyPercent.toFixed(2)}%`}</strong></div><div className="earn-vault-metric"><span>TVL</span><strong>{money(v.tvlUsd)}</strong></div><span>{v.flagged?'Flagged':depositAvailable(v)?'Route eligible':'Discovery only'}</span><button className="tool-secondary-button" onClick={()=>setSelected(v)}>Review</button></article>)}</div>}{selected&&<div className="tool-panel vault-review"><h3>{selected.name}</h3><dl className="review-list"><div><dt>Contract</dt><dd>{selected.address}</dd></div><div><dt>Source updated</dt><dd>{selected.updatedAt?new Date(selected.updatedAt).toLocaleString():'Unavailable'}</dd></div></dl><p>{depositAvailable(selected)?'A provider route may be available. Review the exact recipient and quoted route.':'This record is flagged or is not eligible for the verified cross-chain deposit path.'}</p>{depositAvailable(selected)&&(owner?<FundedDestination key={owner} chainId={1} address={firstVault.address} recipient={owner}/>:<button className="tool-primary" onClick={onConnect}>Connect wallet to review route</button>)}</div>}</div>
 }

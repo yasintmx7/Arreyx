@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { colors } from '@/lib/design-tokens';
 
 export const dynamic = 'force-static';
 
@@ -7,10 +8,10 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'ArreyX',
     short_name: 'ArreyX',
     description: 'Swap, bridge, place orders, manage liquidity, and inspect on-chain assets.',
-    start_url: '/swap',
+    start_url: '/',
     display: 'standalone',
-    background_color: '#101a15',
-    theme_color: '#101a15',
-    icons: [{ src: '/favicon.svg?v=forest', sizes: 'any', type: 'image/svg+xml' }],
+    background_color: colors.bg,
+    theme_color: colors.bg,
+    icons: [{ src: '/favicon.svg?v=swap-first', sizes: 'any', type: 'image/svg+xml' }],
   };
 }

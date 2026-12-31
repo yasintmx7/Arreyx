@@ -1,19 +1,11 @@
 import { HomePage } from '@/components/home-page';
 import type { Metadata } from 'next';
 
-const title = 'ArreyX — Move across chains. Keep control.';
-const description = 'Swap and bridge crypto across networks. Compare live routes and approve every transaction in your wallet.';
-
 export const metadata: Metadata = {
-  metadataBase: new URL('https://arreyx.vercel.app'),
-  title: { absolute: title },
-  description,
-  alternates: { canonical: 'https://arreyx.vercel.app' },
-  openGraph: {
-    title, description, url: 'https://arreyx.vercel.app', siteName: 'ArreyX', type: 'website',
-    images: [{ url: 'https://arreyx.vercel.app/home/og.png', width: 1200, height: 630, alt: 'ArreyX — Move across chains. Keep control.' }],
-  },
-  twitter: { card: 'summary_large_image', title, description, images: ['https://arreyx.vercel.app/home/og.png'] },
+  title: { absolute:'ArreyX — Trade across chains. Stay in control.' },
+  description: 'One self-custodial DeFi workspace for cross-chain swaps, savings vaults, Uniswap liquidity and CoW Protocol orders.',
+  alternates: { canonical: '/' },
+  openGraph: { title:'ArreyX — Trade across chains. Stay in control.', description:'Swap, bridge, earn and manage onchain positions directly from your wallet.', url:'/', siteName:'ArreyX', type:'website' },
 };
 
-export default function Page() { return <HomePage />; }
+export default function Page() { return <HomePage/>; }

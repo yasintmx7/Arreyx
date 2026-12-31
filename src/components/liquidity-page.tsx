@@ -1,17 +1,20 @@
 'use client';
-import { TokenIcon } from './token-icon';
+import { NetworkIcon, TokenIcon } from './token-icon';
+import { LiquidityTokenSelector } from './liquidity-token-selector';
+import { getCatalogTokens, type CatalogToken } from '@/lib/lifi-catalog';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Droplets, ExternalLink, PlusCircle, X } from 'lucide-react';
 import { CurrencyAmount, NONFUNGIBLE_POSITION_MANAGER_ADDRESSES, Percent, Token, V3_CORE_FACTORY_ADDRESSES } from '@uniswap/sdk-core';
-import { FeeAmount, nearestUsableTick, NonfungiblePositionManager, Pool, Position, TickMath, TICK_SPACINGS, encodeSqrtRatioX96 } from '@uniswap/v3-sdk';
+import { FeeAmount, NonfungiblePositionManager, Pool, Position, TickMath, encodeSqrtRatioX96 } from '@uniswap/v3-sdk';
 import { base, mainnet } from 'viem/chains';
-import { createPublicClient, encodeFunctionData, erc20Abi, formatUnits, getAddress, http, isAddress, zeroAddress } from 'viem';
+import { createPublicClient, erc20Abi, formatUnits, getAddress, http, isAddress, zeroAddress } from 'viem';
 import { ToolShell } from './tool-shell';
 import { useEvmWallet } from '@/hooks/use-evm-wallet';
 import { rpcUrlFor } from '@/lib/network-config';
 import {parseTokenAmount} from '@/lib/token-amount';
-import { confirmTransaction, failTransaction, saveTransaction } from '@/lib/transaction-log';
+import {assertExecutionContext,ensureExactAllowance,sendConfirmed,executionError,type ExecutionContext} from '@/lib/protocol-transaction';
+import {displayedRange,parseLiquidityAmount,positionTicks} from '@/lib/liquidity-range';
 
 const deployments = {
   1: { chain: mainnet, name: 'Ethereum', explorer: 'https://etherscan.io/tx/', defaults: ['0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2', '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48'] },
@@ -24,16 +27,67 @@ const poolAbi = [
   { type: 'function', name: 'liquidity', stateMutability: 'view', inputs: [], outputs: [{ name: 'liquidity', type: 'uint128' }] },
 ] as const;
 const positionManagerAbi = [
+  {type:'function',name:'ownerOf',stateMutability:'view',inputs:[{name:'tokenId',type:'uint256'}],outputs:[{name:'owner',type:'address'}]},
   { type: 'function', name: 'balanceOf', stateMutability: 'view', inputs: [{ name: 'owner', type: 'address' }], outputs: [{ name: 'balance', type: 'uint256' }] },
   { type: 'function', name: 'tokenOfOwnerByIndex', stateMutability: 'view', inputs: [{ name: 'owner', type: 'address' }, { name: 'index', type: 'uint256' }], outputs: [{ name: 'tokenId', type: 'uint256' }] },
   { type: 'function', name: 'positions', stateMutability: 'view', inputs: [{ name: 'tokenId', type: 'uint256' }], outputs: [{ name: 'nonce', type: 'uint96' }, { name: 'operator', type: 'address' }, { name: 'token0', type: 'address' }, { name: 'token1', type: 'address' }, { name: 'fee', type: 'uint24' }, { name: 'tickLower', type: 'int24' }, { name: 'tickUpper', type: 'int24' }, { name: 'liquidity', type: 'uint128' }, { name: 'feeGrowthInside0LastX128', type: 'uint256' }, { name: 'feeGrowthInside1LastX128', type: 'uint256' }, { name: 'tokensOwed0', type: 'uint128' }, { name: 'tokensOwed1', type: 'uint128' }] },
 ] as const;
 
 type TokenMeta = { address: `0x${string}`; symbol: string; decimals: number };
+type TokenRead = { meta: TokenMeta; balance: bigint | null };
+type PoolRead = { state: 'existing'; price: string; address: string } | { state: 'missing' | 'unavailable' };
+type Preview = { identity: string; a: TokenRead | null; b: TokenRead | null; pool: PoolRead };
+function useLiquidityPreview(networkId: 1 | 8453, tokenA: string, tokenB: string, fee: SupportedFee, account: string | null, refreshKey: string) {
+  const identity = `${networkId}:${tokenA.toLowerCase()}:${tokenB.toLowerCase()}:${fee}:${account ?? ''}:${refreshKey}`;
+  const [snapshot, setSnapshot] = useState<Preview | null>(null);
+  const valid = isAddress(tokenA) && isAddress(tokenB) && tokenA.toLowerCase() !== tokenB.toLowerCase() && tokenA.toLowerCase() !== zeroAddress && tokenB.toLowerCase() !== zeroAddress;
+  useEffect(() => {
+    if (!valid) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      const client = createPublicClient({ chain: deployments[networkId].chain, transport: http(rpcUrlFor(networkId), { timeout: 10_000, retryCount: 0 }) });
+      const read = async (address: string): Promise<TokenRead | null> => {
+        try {
+          const checked = getAddress(address);
+          const [symbol, decimals] = await Promise.all([client.readContract({ address: checked, abi: erc20Abi, functionName: 'symbol' }), client.readContract({ address: checked, abi: erc20Abi, functionName: 'decimals' })]);
+          if (!symbol || !Number.isInteger(decimals)) return null;
+          const balance = account && isAddress(account) ? await client.readContract({ address: checked, abi: erc20Abi, functionName: 'balanceOf', args: [getAddress(account)] }).catch(() => null) : null;
+          return { meta: { address: checked, symbol, decimals }, balance };
+        } catch { return null; }
+      };
+      const [a, b] = await Promise.all([read(tokenA), read(tokenB)]);
+      let pool: PoolRead = { state: 'unavailable' };
+      if (a && b) try {
+        const sdkA = new Token(networkId, a.meta.address, a.meta.decimals, a.meta.symbol);
+        const sdkB = new Token(networkId, b.meta.address, b.meta.decimals, b.meta.symbol);
+        const factory = getAddress(V3_CORE_FACTORY_ADDRESSES[networkId]);
+        const address = await client.readContract({ address: factory, abi: factoryAbi, functionName: 'getPool', args: [a.meta.address, b.meta.address, fee] });
+        if (address === zeroAddress) pool = { state: 'missing' };
+        else {
+          const [slot0, liquidity] = await Promise.all([client.readContract({ address, abi: poolAbi, functionName: 'slot0' }), client.readContract({ address, abi: poolAbi, functionName: 'liquidity' })]);
+          const current = new Pool(sdkA, sdkB, fee, slot0[0].toString(), liquidity.toString(), slot0[1]);
+          pool = { state: 'existing', address, price: current.priceOf(sdkA).toSignificant(8) };
+        }
+      } catch { /* A failed read is not evidence that a pool is missing. */ }
+      if (active) setSnapshot({ identity, a, b, pool });
+    }, 180);
+    return () => { active = false; clearTimeout(timer); };
+  }, [identity, valid, networkId, tokenA, tokenB, fee, account]);
+  return { preview: snapshot?.identity === identity && valid ? snapshot : null, loading: valid && snapshot?.identity !== identity };
+}
+function displayPoolPrice(value: string) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 && (number >= 1e9 || number < 1e-6) ? number.toExponential(6) : value;
+}
+function amountExceedsBalance(value: string, token: TokenRead | null | undefined) {
+  if (!token || token.balance === null || !value) return false;
+  try { return parseTokenAmount(value, token.meta.decimals) > token.balance; } catch { return false; }
+}
+type LiquidityQuote={owner:string;chainId:number;manager:`0x${string}`;token0:TokenMeta;token1:TokenMeta;amount0:bigint;amount1:bigint;min0:bigint;min1:bigint;lower:string;upper:string;calldata:`0x${string}`;value:bigint;deadline:number;title:string;poolExists:boolean;increase:boolean;initialPrice:string|null};
 type TxState = { kind: 'idle' | 'working' | 'success' | 'error'; message?: string; hash?: string };
 type SupportedFee = FeeAmount.LOWEST | FeeAmount.LOW | FeeAmount.MEDIUM | FeeAmount.HIGH;
 type PositionRecord = { tokenId: bigint; token0: TokenMeta; token1: TokenMeta; fee: SupportedFee; tickLower: number; tickUpper: number; liquidity: bigint; owed0: bigint; owed1: bigint };
-function currentTime() { return Date.now(); }
+
 
 export function LiquidityPage() {
   const wallet = useEvmWallet();
@@ -45,17 +99,48 @@ export function LiquidityPage() {
   const [initialPrice, setInitialPrice] = useState('');
   const [fee, setFee] = useState<SupportedFee>(FeeAmount.MEDIUM);
   const [slippage, setSlippage] = useState('0.5');
+  const [range,setRange]=useState<'full'|'custom'>('full');
+  const [minimumPrice,setMinimumPrice]=useState(''),[maximumPrice,setMaximumPrice]=useState('');
+  const [increase,setIncrease]=useState<PositionRecord|null>(null);
+  const [quote,setQuote]=useState<LiquidityQuote|null>(null);
+  const lock=useRef(false);
   const [tx, setTx] = useState<TxState>({ kind: 'idle' });
   const [positions, setPositions] = useState<PositionRecord[]>([]);
   const [positionsState, setPositionsState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [positionsError, setPositionsError] = useState<string | null>(null);
+  const [positionsOwner, setPositionsOwner] = useState('');
+  const [previewRevision,setPreviewRevision]=useState(0);
+  const positionsRequest = useRef(0);
+  const [catalog, setCatalog] = useState<{ chain: number; tokens: CatalogToken[]; unavailable: boolean } | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const reviewDialog = useRef<HTMLDialogElement>(null);
   const deployment = deployments[networkId];
   const disabled = tx.kind === 'working';
+  const { preview, loading: previewLoading } = useLiquidityPreview(networkId, tokenA, tokenB, fee, wallet.account, (tx.hash ?? '')+':'+previewRevision);
+  useEffect(() => {
+    let active = true;
+    getCatalogTokens(networkId).then(tokens => {
+      if (active) setCatalog({ chain: networkId, tokens: tokens.filter(token => isAddress(token.address) && token.address.toLowerCase() !== zeroAddress), unavailable: false });
+    }).catch(() => { if (active) setCatalog({ chain: networkId, tokens: [], unavailable: true }); });
+    return () => { active = false; };
+  }, [networkId]);
+  const defaultTokens: CatalogToken[] = deployment.defaults.map((address,index)=>({address,chainId:networkId,symbol:index===0?'WETH':'USDC',name:index===0?'Wrapped Ether':'USD Coin',decimals:index===0?18:6}));
+  const catalogTokens = catalog?.chain === networkId ? catalog.tokens : [];
+  const tokens = [...defaultTokens.map(token=>catalogTokens.find(item=>item.address.toLowerCase()===token.address.toLowerCase())??token),...catalogTokens.filter(token=>!defaultTokens.some(item=>item.address.toLowerCase()===token.address.toLowerCase()))];
+  const catalogKnown = (address: string) => tokens.find(token => token.address.toLowerCase() === address.toLowerCase());
+  const symbol = (address: string, token?: TokenRead | null) => token?.meta.symbol || catalogKnown(address)?.symbol || (address.toLowerCase() === deployment.defaults[0].toLowerCase() ? 'WETH' : address.toLowerCase() === deployment.defaults[1].toLowerCase() ? 'USDC' : `${address.slice(0,6)}…${address.slice(-4)}`);
+  const symbolA = symbol(tokenA, preview?.a), symbolB = symbol(tokenB, preview?.b);
+  const balanceA = preview?.a?.balance, balanceB = preview?.b?.balance;
+  const lowBalance = amountExceedsBalance(amountA, preview?.a) || amountExceedsBalance(amountB, preview?.b);
+  const positionKey = `${networkId}:${wallet.account ?? ''}`;
+  const positionsCurrent = positionsOwner === positionKey;
+  const displayPositions = positionsCurrent ? positions : [];
+  const poolRead = preview?.pool;
+  function changeToken(which: 'a' | 'b', address: string) { if (which === 'a') { setTokenA(address); setAmountA(''); } else { setTokenB(address); setAmountB(''); } setInitialPrice(''); setMinimumPrice('');setMaximumPrice('');setIncrease(null); setTx({ kind: 'idle' }); }
+  function balanceLabel(token: TokenRead | null | undefined) { return !wallet.account ? 'Connect to view balance' : previewLoading ? 'Loading balance…' : token?.balance != null ? `Balance: ${formatUnits(token.balance, token.meta.decimals)}` : 'Balance unavailable'; }
 
   const feeLabel = useMemo(() => ({ [FeeAmount.LOWEST]: '0.01%', [FeeAmount.LOW]: '0.05%', [FeeAmount.MEDIUM]: '0.30%', [FeeAmount.HIGH]: '1.00%' }[fee]), [fee]);
-  function changeNetwork(next: 1 | 8453) { const defaults = deployments[next].defaults; setNetworkId(next); setTokenA(defaults[0]); setTokenB(defaults[1]); setTx({ kind: 'idle' }); setPositions([]); setPositionsState('idle'); }
+  function changeNetwork(next: 1 | 8453) { positionsRequest.current++; const defaults = deployments[next].defaults; setNetworkId(next); setTokenA(defaults[0]); setTokenB(defaults[1]); setAmountA(''); setAmountB(''); setInitialPrice('');setMinimumPrice('');setMaximumPrice('');setIncrease(null); setPositionsOwner(''); setTx({ kind: 'idle' }); setPositions([]); setPositionsState('idle'); }
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       const params = new URLSearchParams(window.location.search);
@@ -64,7 +149,7 @@ export function LiquidityPage() {
       const requestedTokenB = params.get('tokenB');
       const requestedFee = Number(params.get('fee'));
       if (requestedNetwork !== 1 && requestedNetwork !== 8453) return;
-      setNetworkId(requestedNetwork);
+      setNetworkId(requestedNetwork);setTokenA(deployments[requestedNetwork].defaults[0]);setTokenB(deployments[requestedNetwork].defaults[1]);
       if (requestedTokenA && isAddress(requestedTokenA)) setTokenA(getAddress(requestedTokenA));
       if (requestedTokenB && isAddress(requestedTokenB)) setTokenB(getAddress(requestedTokenB));
       if ([100, 500, 3000, 10000].includes(requestedFee)) setFee(requestedFee as SupportedFee);
@@ -79,22 +164,26 @@ export function LiquidityPage() {
   }, [reviewing]);
 
   async function beginReview() {
-    const account = wallet.account ?? await wallet.connect();
-    if (!account) return;
+    if(lock.current)return;
+    const account = wallet.account;
+    if(!account){await wallet.connect();return;}
     if (!isAddress(tokenA) || !isAddress(tokenB)) { setTx({ kind: 'error', message: 'Enter two valid ERC-20 contract addresses.' }); return; }
     if (tokenA.toLowerCase() === tokenB.toLowerCase()) { setTx({ kind: 'error', message: 'Choose two different tokens.' }); return; }
-    if (!amountA || !amountB || Number(amountA) <= 0 || Number(amountB) <= 0) { setTx({ kind: 'error', message: 'Enter valid amounts greater than zero for both tokens.' }); return; }
+    if(!preview?.a||!preview.b||!poolRead||poolRead.state==='unavailable'){setTx({kind:'error',message:'Token and pool data must be verified before continuing.'});return;}
+    try{const a=parseLiquidityAmount(amountA,preview.a.meta.decimals),b=parseLiquidityAmount(amountB,preview.b.meta.decimals);if(a===0n&&b===0n)throw Error('Enter at least one positive token amount.');if(!increase)positionTicks(new Token(networkId,preview.a.meta.address,preview.a.meta.decimals),new Token(networkId,preview.b.meta.address,preview.b.meta.decimals),fee,range,minimumPrice,maximumPrice);if(poolRead.state==='missing'&&(!initialPrice||Number(initialPrice)<=0))throw Error('Enter an initial price for the new pool.');}catch(reason){setTx({kind:'error',message:executionError(reason).message});return;}
     const tolerance = Number(slippage);
     if (!Number.isFinite(tolerance) || tolerance <= 0 || tolerance > 5) { setTx({ kind: 'error', message: 'Slippage must be above 0% and no more than 5%.' }); return; }
     if (initialPrice && (!Number.isFinite(Number(initialPrice)) || Number(initialPrice) <= 0)) { setTx({ kind: 'error', message: 'Initial price must be greater than zero.' }); return; }
-    setTx({ kind: 'idle' });
-    setReviewing(true);
+    lock.current=true;setTx({kind:'working',message:'Calculating exact amounts and price bounds…'});
+    try{const next=await prepareQuote(account);setQuote(next);setTx({kind:'idle'});setReviewing(true);}catch(reason){setTx({kind:'error',...executionError(reason)});}finally{lock.current=false;}
+
   }
 
   async function loadPositions() {
+    const request = ++positionsRequest.current;
     try {
       if (!wallet.account) { await wallet.connect(); throw new Error('Connect your wallet, then load positions again.'); }
-      setPositionsState('loading'); setPositionsError(null);
+      setPositionsOwner(positionKey); setPositions([]); setPositionsState('loading'); setPositionsError(null);
       const client = createPublicClient({ chain: deployment.chain, transport: http(rpcUrlFor(networkId)) });
       const owner = getAddress(wallet.account);
       const manager = getAddress(NONFUNGIBLE_POSITION_MANAGER_ADDRESSES[networkId]);
@@ -108,47 +197,55 @@ export function LiquidityPage() {
         const [symbol, decimals] = await Promise.all([client.readContract({ address, abi: erc20Abi, functionName: 'symbol' }), client.readContract({ address, abi: erc20Abi, functionName: 'decimals' })]);
         metas.set(address.toLowerCase(), { address, symbol, decimals });
       }));
+      if(request !== positionsRequest.current) return;
       setPositions(rawPositions.map(({ tokenId, position }) => ({ tokenId, token0: metas.get(position[2].toLowerCase())!, token1: metas.get(position[3].toLowerCase())!, fee: position[4] as SupportedFee, tickLower: position[5], tickUpper: position[6], liquidity: position[7], owed0: position[10], owed1: position[11] })).filter(item => item.token0 && item.token1));
       setPositionsState('ready');
-    } catch (reason) { setPositionsError(reason instanceof Error ? reason.message : 'Positions could not be loaded.'); setPositionsState('error'); }
+    } catch (reason) { if(request === positionsRequest.current){setPositionsError(reason instanceof Error ? reason.message : 'Positions could not be loaded.'); setPositionsState('error');} }
   }
 
-  async function removePosition(item: PositionRecord, percentage: 25 | 50 | 100) {
-    try {
-      if (!wallet.account || !wallet.provider) throw new Error('Connect the position owner wallet first.');
-      if (!window.confirm(`Remove ${percentage}% of position #${item.tokenId.toString()} and collect available tokens?`)) return;
-      if (wallet.chainId !== networkId) await wallet.switchChain(networkId);
-      setTx({ kind: 'working', message: `Preparing ${percentage}% liquidity removal…` });
-      const client = createPublicClient({ chain: deployment.chain, transport: http(rpcUrlFor(networkId)) });
-      const sdk0 = new Token(networkId, item.token0.address, item.token0.decimals, item.token0.symbol);
-      const sdk1 = new Token(networkId, item.token1.address, item.token1.decimals, item.token1.symbol);
-      const factory = getAddress(V3_CORE_FACTORY_ADDRESSES[networkId]);
-      const manager = getAddress(NONFUNGIBLE_POSITION_MANAGER_ADDRESSES[networkId]);
-      const poolAddress = await client.readContract({ address: factory, abi: factoryAbi, functionName: 'getPool', args: [item.token0.address, item.token1.address, item.fee] });
-      if (poolAddress === zeroAddress) throw new Error('The position pool could not be found.');
-      const [slot0, liquidity] = await Promise.all([client.readContract({ address: poolAddress, abi: poolAbi, functionName: 'slot0' }), client.readContract({ address: poolAddress, abi: poolAbi, functionName: 'liquidity' })]);
-      const pool = new Pool(sdk0, sdk1, item.fee, slot0[0].toString(), liquidity.toString(), slot0[1]);
-      const position = new Position({ pool, liquidity: item.liquidity.toString(), tickLower: item.tickLower, tickUpper: item.tickUpper });
-      const now = currentTime();
-      const method = NonfungiblePositionManager.removeCallParameters(position, { tokenId: item.tokenId.toString(), liquidityPercentage: new Percent(percentage, 100), slippageTolerance: new Percent(50, 10_000), deadline: Math.floor(now / 1000) + 1200, burnToken: percentage === 100, collectOptions: { recipient: getAddress(wallet.account), expectedCurrencyOwed0: CurrencyAmount.fromRawAmount(sdk0, item.owed0.toString()), expectedCurrencyOwed1: CurrencyAmount.fromRawAmount(sdk1, item.owed1.toString()) } });
-      const hash = await wallet.provider.request<`0x${string}`>({ method: 'eth_sendTransaction', params: [{ from: wallet.account, to: manager, data: method.calldata, value: `0x${BigInt(method.value).toString(16)}` }] });
-      saveTransaction({ hash, title: `Remove ${percentage}% Uniswap V3 liquidity`, network: deployment.name, explorer: deployment.explorer, createdAt: now, status: 'pending' });
-      const receipt = await client.waitForTransactionReceipt({ hash }); if (receipt.status !== 'success') {failTransaction(hash);throw new Error('Transaction reverted. No successful position change was confirmed.');} confirmTransaction(hash);
-      setTx({ kind: 'success', hash, message: `${percentage}% liquidity removed and available tokens collected.` });
-      await loadPositions();
-    } catch (reason) { setTx({ kind: 'error', message: reason instanceof Error ? reason.message : 'Liquidity removal failed.' }); }
+  function executionContext(client:ExecutionContext['client'],owner:string):ExecutionContext{
+    if(!wallet.provider)throw Error('Connect an EVM wallet.');
+    return {client,provider:wallet.provider,owner:getAddress(owner),chainId:networkId,network:deployment.name,explorer:deployment.explorer,progress:message=>setTx({kind:'working',message})};
+  }
+  async function managePosition(item:PositionRecord,action:'collect'|25|50|100){
+    if(lock.current||!wallet.account||!wallet.provider)return;
+    if(!window.confirm(action==='collect'?`Collect available fees from position #${item.tokenId}?`:`Remove ${action}% of position #${item.tokenId} and collect tokens?`))return;
+    lock.current=true;setTx({kind:'working',message:'Reading the current position…'});
+    try{
+      if(wallet.chainId!==networkId)await wallet.switchChain(networkId);
+      const client=createPublicClient({chain:deployment.chain,transport:http(rpcUrlFor(networkId))});
+      const ctx=executionContext(client,wallet.account);await assertExecutionContext(ctx);
+      const manager=getAddress(NONFUNGIBLE_POSITION_MANAGER_ADDRESSES[networkId]);
+      const [owner,raw]=await Promise.all([client.readContract({address:manager,abi:positionManagerAbi,functionName:'ownerOf',args:[item.tokenId]}),client.readContract({address:manager,abi:positionManagerAbi,functionName:'positions',args:[item.tokenId]})]);
+      if(getAddress(owner)!==ctx.owner||getAddress(raw[2])!==item.token0.address||getAddress(raw[3])!==item.token1.address)throw Error('Position ownership or token data changed.');
+      const sdk0=new Token(networkId,item.token0.address,item.token0.decimals,item.token0.symbol),sdk1=new Token(networkId,item.token1.address,item.token1.decimals,item.token1.symbol);
+      const collectOptions={tokenId:item.tokenId.toString(),recipient:ctx.owner,expectedCurrencyOwed0:CurrencyAmount.fromRawAmount(sdk0,raw[10].toString()),expectedCurrencyOwed1:CurrencyAmount.fromRawAmount(sdk1,raw[11].toString())};
+      let method;
+      if(action==='collect')method=NonfungiblePositionManager.collectCallParameters(collectOptions);
+      else{
+        if(raw[7]===0n)throw Error('This position has no liquidity to remove.');
+        const factory=getAddress(V3_CORE_FACTORY_ADDRESSES[networkId]);
+        const address=await client.readContract({address:factory,abi:factoryAbi,functionName:'getPool',args:[raw[2],raw[3],raw[4]]});
+        if(address===zeroAddress)throw Error('Position pool could not be verified.');
+        const [slot0,liquidity]=await Promise.all([client.readContract({address,abi:poolAbi,functionName:'slot0'}),client.readContract({address,abi:poolAbi,functionName:'liquidity'})]);
+        const pool=new Pool(sdk0,sdk1,raw[4],slot0[0].toString(),liquidity.toString(),slot0[1]);
+        const position=new Position({pool,liquidity:raw[7].toString(),tickLower:raw[5],tickUpper:raw[6]});
+        method=NonfungiblePositionManager.removeCallParameters(position,{tokenId:item.tokenId.toString(),liquidityPercentage:new Percent(action,100),slippageTolerance:new Percent(50,10000),deadline:Math.floor(Date.now()/1000)+1200,burnToken:false,collectOptions});
+      }
+      const hash=await sendConfirmed(ctx,{to:manager,data:method.calldata as `0x${string}`,value:BigInt(method.value)},action==='collect'?'Collect Uniswap V3 fees':`Remove ${action}% Uniswap V3 liquidity`);
+      setTx({kind:'success',hash,message:action==='collect'?'Fee collection confirmed.':`${action}% liquidity removed and available tokens collected.`});await loadPositions();
+    }catch(reason){const failure=executionError(reason);setTx({kind:'error',...failure});}finally{lock.current=false;}
+  }
+  function increasePosition(item:PositionRecord){
+    setIncrease(item);setTokenA(item.token0.address);setTokenB(item.token1.address);setFee(item.fee);setAmountA('');setAmountB('');setInitialPrice('');setTx({kind:'idle'});window.scrollTo({top:0,behavior:'instant'});
   }
 
-  async function submit() {
-    try {
-      if (!wallet.account || !wallet.provider) { await wallet.connect(); throw new Error('Connect your wallet, then review and submit again.'); }
-      if (!amountA || !amountB) throw new Error('Enter both token amounts.');
-      if (tokenA.toLowerCase() === tokenB.toLowerCase()) throw new Error('Choose two different tokens.');
-      const tolerance = Number(slippage);
-      if (!Number.isFinite(tolerance) || tolerance <= 0 || tolerance > 5) throw new Error('Slippage must be above 0% and no more than 5%.');
-      if (wallet.chainId !== networkId) await wallet.switchChain(networkId);
-      setTx({ kind: 'working', message: 'Reading tokens and the live Uniswap pool…' });
-      const client = createPublicClient({ chain: deployment.chain, transport: http(rpcUrlFor(networkId)) });
+  async function prepareQuote(owner:string):Promise<LiquidityQuote>{
+      const tolerance=Number(slippage);
+      if(!Number.isFinite(tolerance)||tolerance<=0||tolerance>5)throw Error('Slippage must be above 0% and no more than 5%.');
+      const client=createPublicClient({chain:deployment.chain,transport:http(rpcUrlFor(networkId))});
+      if(await client.getChainId()!==networkId)throw Error('RPC network mismatch.');
+      const checkedOwner=getAddress(owner);
       const readToken = async (address: string): Promise<TokenMeta> => {
         if (!isAddress(address)) throw new Error('Enter two valid ERC-20 contract addresses.');
         const checked = getAddress(address);
@@ -158,35 +255,14 @@ export function LiquidityPage() {
         ]);
         return { address: checked, symbol, decimals };
       };
-      const sendAndWait = async (request: { to: `0x${string}`; data: `0x${string}`; value?: `0x${string}` }, title: string) => {
-        if (!wallet.provider || !wallet.account) throw new Error('Connect an EVM wallet first.');
-        const hash = await wallet.provider.request<`0x${string}`>({ method: 'eth_sendTransaction', params: [{ from: wallet.account, to: request.to, data: request.data, value: request.value ?? '0x0' }] });
-        saveTransaction({ hash, title, network: deployment.name, explorer: deployment.explorer, createdAt: Date.now(), status: 'pending' });
-        const receipt = await client.waitForTransactionReceipt({ hash });
-        if (receipt.status !== 'success') {failTransaction(hash);throw new Error('Transaction reverted. Review the explorer receipt before retrying.');}
-        confirmTransaction(hash);
-        return hash;
-      };
-      const approveIfNeeded = async (token: TokenMeta, amount: bigint, spender: `0x${string}`) => {
-        if (!wallet.account) throw new Error('Connect an EVM wallet first.');
-        const owner = getAddress(wallet.account);
-        const allowance = await client.readContract({ address: token.address, abi: erc20Abi, functionName: 'allowance', args: [owner, spender] });
-        if (allowance >= amount) return;
-        if (allowance > 0n) {
-          setTx({ kind: 'working', message: `Resetting ${token.symbol} approval…` });
-          await sendAndWait({ to: token.address, data: encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [spender, 0n] }) }, `Reset ${token.symbol} approval`);
-        }
-        setTx({ kind: 'working', message: `Approving exact ${token.symbol} amount…` });
-        await sendAndWait({ to: token.address, data: encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [spender, amount] }) }, `Approve ${token.symbol} for liquidity`);
-      };
       const [metaA, metaB] = await Promise.all([readToken(tokenA), readToken(tokenB)]);
       const sdkA = new Token(networkId, metaA.address, metaA.decimals, metaA.symbol);
       const sdkB = new Token(networkId, metaB.address, metaB.decimals, metaB.symbol);
       const sdk0 = sdkA.sortsBefore(sdkB) ? sdkA : sdkB;
       const sdk1 = sdkA.sortsBefore(sdkB) ? sdkB : sdkA;
-      const rawA = parseTokenAmount(amountA, metaA.decimals);
-      const rawB = parseTokenAmount(amountB, metaB.decimals);
-      if (rawA <= 0n || rawB <= 0n) throw new Error('Token amounts must be greater than zero.');
+      const rawA = parseLiquidityAmount(amountA, metaA.decimals);
+      const rawB = parseLiquidityAmount(amountB, metaB.decimals);
+      if (rawA===0n&&rawB===0n) throw new Error('Enter at least one positive amount.');
       const amount0 = sdkA.equals(sdk0) ? rawA : rawB;
       const amount1 = sdkA.equals(sdk0) ? rawB : rawA;
       const factory = getAddress(V3_CORE_FACTORY_ADDRESSES[networkId]);
@@ -207,33 +283,63 @@ export function LiquidityPage() {
         const sqrtPrice = sdkA.equals(sdk0) ? encodeSqrtRatioX96(pricedB.toString(), oneA.toString()) : encodeSqrtRatioX96(oneA.toString(), pricedB.toString());
         pool = new Pool(sdk0, sdk1, fee, sqrtPrice.toString(), '0', TickMath.getTickAtSqrtRatio(sqrtPrice));
       }
-      const tickSpacing = TICK_SPACINGS[fee];
-      const position = Position.fromAmounts({ pool, tickLower: nearestUsableTick(TickMath.MIN_TICK, tickSpacing), tickUpper: nearestUsableTick(TickMath.MAX_TICK, tickSpacing), amount0: amount0.toString(), amount1: amount1.toString(), useFullPrecision: true });
-      await approveIfNeeded(sdkA.equals(sdk0) ? metaA : metaB, amount0, manager);
-      await approveIfNeeded(sdkA.equals(sdk0) ? metaB : metaA, amount1, manager);
-      setTx({ kind: 'working', message: poolExists ? 'Adding liquidity to the live pool…' : 'Creating the pool and adding initial liquidity…' });
-      const method = NonfungiblePositionManager.addCallParameters(position, { recipient: getAddress(wallet.account), deadline: Math.floor(Date.now() / 1000) + 1200, slippageTolerance: new Percent(Math.round(tolerance * 100), 10_000), createPool: !poolExists });
-      const hash = await sendAndWait({ to: manager, data: method.calldata as `0x${string}`, value: `0x${BigInt(method.value).toString(16)}` }, poolExists ? 'Add Uniswap V3 liquidity' : 'Create Uniswap V3 pool');
-      setTx({ kind: 'success', hash, message: poolExists ? 'Liquidity position created.' : 'Pool and initial liquidity position created.' });
-    } catch (reason) {
-      setTx({ kind: 'error', message: reason instanceof Error ? reason.message : 'The liquidity transaction failed.' });
-    }
+      let ticks=positionTicks(sdkA,sdkB,fee,increase?'full':range,minimumPrice,maximumPrice);
+      if(increase){
+        const [owner,actual]=await Promise.all([client.readContract({address:manager,abi:positionManagerAbi,functionName:'ownerOf',args:[increase.tokenId]}),client.readContract({address:manager,abi:positionManagerAbi,functionName:'positions',args:[increase.tokenId]})]);
+        if(getAddress(owner)!==checkedOwner||getAddress(actual[2])!==getAddress(sdk0.address)||getAddress(actual[3])!==getAddress(sdk1.address)||actual[4]!==fee||!poolExists)throw Error('Position changed. Reload before increasing liquidity.');
+        ticks={tickLower:actual[5],tickUpper:actual[6]};
+      }
+      const position=Position.fromAmounts({pool,...ticks,amount0:amount0.toString(),amount1:amount1.toString(),useFullPrecision:true});
+      if(BigInt(position.liquidity.toString())<=0n)throw Error('These amounts cannot produce liquidity in the selected price range.');
+      const mint=position.mintAmounts;
+      if(BigInt(mint.amount0.toString())>amount0||BigInt(mint.amount1.toString())>amount1)throw Error('Calculated deposit exceeds your entered maximum.');
+      const deadline=Math.floor(Date.now()/1000)+1200;
+      const slippageTolerance=new Percent(Math.round(tolerance*100),10000);
+      const method=NonfungiblePositionManager.addCallParameters(position,increase?{deadline,slippageTolerance,tokenId:increase.tokenId.toString()}:{deadline,slippageTolerance,recipient:checkedOwner,createPool:!poolExists});
+      const min=position.mintAmountsWithSlippage(slippageTolerance);
+      const bounds=displayedRange(sdkA,sdkB,ticks.tickLower,ticks.tickUpper);
+      const token0=sdkA.equals(sdk0)?metaA:metaB,token1=sdkA.equals(sdk0)?metaB:metaA;
+      const exact0=BigInt(mint.amount0.toString()),exact1=BigInt(mint.amount1.toString());
+      const [balance0,balance1]=await Promise.all([client.readContract({address:token0.address,abi:erc20Abi,functionName:'balanceOf',args:[checkedOwner]}),client.readContract({address:token1.address,abi:erc20Abi,functionName:'balanceOf',args:[checkedOwner]})]);
+      if(balance0<exact0||balance1<exact1)throw Error('Insufficient token balance for the calculated position.');
+      return {owner:checkedOwner,chainId:networkId,manager,token0,token1,amount0:exact0,amount1:exact1,min0:BigInt(min.amount0.toString()),min1:BigInt(min.amount1.toString()),...bounds,calldata:method.calldata as `0x${string}`,value:BigInt(method.value),deadline,title:increase?'Increase Uniswap V3 liquidity':poolExists?'Add Uniswap V3 liquidity':'Create Uniswap V3 pool',poolExists,increase:!!increase,initialPrice:poolExists?null:initialPrice};
+  }
+  async function submit(){
+    if(lock.current||!quote)return;lock.current=true;
+    try{
+      if(!wallet.account||!wallet.provider||getAddress(wallet.account)!==quote.owner||quote.chainId!==networkId)throw Error('Reviewed wallet or network changed. Review again.');
+      if(quote.deadline<Math.floor(Date.now()/1000)+60)throw Error('Liquidity quote expired. Review again.');
+      setTx({kind:'working',message:'Checking reviewed liquidity position…'});
+      if(wallet.chainId!==networkId)await wallet.switchChain(networkId);
+      const client=createPublicClient({chain:deployment.chain,transport:http(rpcUrlFor(networkId))});
+      const ctx=executionContext(client,quote.owner);await assertExecutionContext(ctx);
+      await ensureExactAllowance(ctx,quote.token0.address,quote.manager,quote.amount0,quote.token0.symbol);
+      await ensureExactAllowance(ctx,quote.token1.address,quote.manager,quote.amount1,quote.token1.symbol);
+      if(quote.deadline<Math.floor(Date.now()/1000)+30)throw Error('Liquidity quote expired during approval. Review again.');
+      const hash=await sendConfirmed(ctx,{to:quote.manager,data:quote.calldata,value:quote.value},quote.title);
+      setTx({kind:'success',hash,message:quote.increase?'Liquidity increased.':quote.poolExists?'Liquidity position created.':'Pool and initial liquidity position created.'});setAmountA('');setAmountB('');setIncrease(null);await loadPositions();
+    }catch(reason){setTx({kind:'error',...executionError(reason)});}finally{lock.current=false;setQuote(null);}
   }
 
-  return <ToolShell active="liquidity" title="Liquidity" subtitle="Create or add a real full-range Uniswap V3 position." account={wallet.account} onConnect={wallet.connect} wide>
-    <div className="tool-grid liquidity-grid"><section className="tool-panel"><h2 className="tool-section-title"><Droplets size={19} /> Position</h2><p className="tool-section-copy">ArreyX checks the Uniswap V3 factory. If the selected fee pool does not exist, the same transaction creates and initializes it before minting your position.</p>
+
+  return <ToolShell active="liquidity" title="Liquidity" subtitle="Create, increase, withdraw and collect fees from Uniswap V3 positions." account={wallet.account} onConnect={wallet.connect} wide>
+    <div className="tool-grid liquidity-grid"><section className="tool-panel liquidity-form"><div className="liquidity-panel-heading"><div><h2 className="tool-section-title"><Droplets size={19} /> {increase?`Increase #${increase.tokenId}`:'Add liquidity'}</h2><p className="tool-section-copy">Uniswap V3 · {increase?'Existing position':range==='full'?'Full range':'Custom range'}</p></div><NetworkIcon id={networkId} name={deployment.name} size={30}/></div>
+      {increase&&<button className="tool-secondary-button" disabled={disabled} onClick={()=>setIncrease(null)}>Create a new position instead</button>}
       <label className="tool-field">Network<select value={networkId} onChange={event => changeNetwork(Number(event.target.value) as 1 | 8453)} disabled={disabled}><option value={1}>Ethereum</option><option value={8453}>Base</option></select></label>
-      <div className="tool-field-row"><label className="tool-field">Token A contract<TokenIcon chainId={networkId} address={tokenA} name="Token A"/><input value={tokenA} onChange={event => setTokenA(event.target.value)} spellCheck={false} disabled={disabled} /></label><label className="tool-field">Amount A<input inputMode="decimal" placeholder="0.0" value={amountA} onChange={event => setAmountA(event.target.value)} disabled={disabled} /></label></div>
-      <div className="tool-field-row"><label className="tool-field">Token B contract<TokenIcon chainId={networkId} address={tokenB} name="Token B"/><input value={tokenB} onChange={event => setTokenB(event.target.value)} spellCheck={false} disabled={disabled} /></label><label className="tool-field">Amount B<input inputMode="decimal" placeholder="0.0" value={amountB} onChange={event => setAmountB(event.target.value)} disabled={disabled} /></label></div>
-      <div className="tool-field-row"><label className="tool-field">Fee tier<select value={fee} onChange={event => setFee(Number(event.target.value) as SupportedFee)} disabled={disabled}><option value={100}>0.01%</option><option value={500}>0.05%</option><option value={3000}>0.30%</option><option value={10000}>1.00%</option></select></label><label className="tool-field">Slippage tolerance<input inputMode="decimal" value={slippage} onChange={event => setSlippage(event.target.value)} disabled={disabled} /><span className="field-suffix">%</span></label></div>
-      <label className="tool-field">Initial price <span>Token B per Token A; only used when creating a new pool</span><input inputMode="decimal" placeholder="Required only for a new pool" value={initialPrice} onChange={event => setInitialPrice(event.target.value)} disabled={disabled} /></label>
-      {(wallet.error || tx.message) && <div className={`tool-alert ${tx.kind === 'error' || wallet.error ? 'error' : tx.kind === 'success' ? 'success' : ''}`}>{wallet.error ?? tx.message}{tx.hash && <a className="tx-link" href={`${deployment.explorer}${tx.hash}`} target="_blank" rel="noopener noreferrer">View transaction <ExternalLink size={13} /></a>}</div>}
-      <div className="liquidity-warning"><AlertTriangle size={16} /><span>Use wrapped native token contracts such as WETH. Direct native ETH is not accepted by this ERC-20 position form.</span></div>
-      <button className="tool-primary" disabled={disabled} aria-busy={disabled} onClick={beginReview}><PlusCircle size={18} /> {disabled ? 'Waiting for wallet…' : wallet.account ? 'Review position' : 'Connect wallet'}</button>
+      {([{key:'a',address:tokenA,other:tokenB,symbol:symbolA,amount:amountA,setAmount:setAmountA,read:preview?.a,balance:balanceA},{key:'b',address:tokenB,other:tokenA,symbol:symbolB,amount:amountB,setAmount:setAmountB,read:preview?.b,balance:balanceB}] as const).map(item => <div key={item.key} className="liquidity-asset-card"><div><label htmlFor={`liquidity-amount-${item.key}`}>{item.key==='a'?'First token':'Second token'}</label><span className="liquidity-balance">{balanceLabel(item.read)}</span></div><div className="liquidity-asset-input"><input id={`liquidity-amount-${item.key}`} inputMode="decimal" placeholder="0.0" value={item.amount} onChange={event => item.setAmount(event.target.value)} disabled={disabled}/><LiquidityTokenSelector chainId={networkId} label={item.key==='a'?'first token':'second token'} address={item.address} symbol={item.symbol} tokens={tokens} loading={catalog?.chain!==networkId} unavailable={catalog?.chain===networkId&&catalog.unavailable} disabled={disabled||!!increase} other={item.other} onChange={address => changeToken(item.key,address)}/></div><div className="liquidity-asset-bottom"><code title={item.address}>{item.address.slice(0,8)}…{item.address.slice(-6)}</code><button type="button" className="tool-secondary-button liquidity-max" disabled={disabled || item.balance == null || item.balance <= 0n || !item.read} onClick={() => { if(item.balance!=null && item.read)item.setAmount(formatUnits(item.balance,item.read.meta.decimals)); }}>MAX</button></div></div>)}
+      <div className="liquidity-fees"><strong>Fee tier</strong><div role="group" aria-label="Fee tier">{([100,500,3000,10000] as SupportedFee[]).map(value=><button className="tool-secondary-button ui-choice" aria-pressed={value===fee} disabled={disabled||!!increase} key={value} onClick={()=>{setFee(value);setInitialPrice('');}}>{(value/10000).toFixed(value===10000?0:2)}%</button>)}</div></div>
+      {!increase&&<><div className="liquidity-fees"><strong>Price range</strong><div role="group" aria-label="Price range"><button className="tool-secondary-button ui-choice" aria-pressed={range==='full'} disabled={disabled} onClick={()=>setRange('full')}>Full range</button><button className="tool-secondary-button ui-choice" aria-pressed={range==='custom'} disabled={disabled} onClick={()=>setRange('custom')}>Custom range</button></div></div>{range==='custom'&&<div className="price-range-inputs"><label className="tool-field">Minimum ({symbolB}/{symbolA})<input inputMode="decimal" value={minimumPrice} onChange={e=>setMinimumPrice(e.target.value)} disabled={disabled} placeholder="0.0"/></label><label className="tool-field">Maximum ({symbolB}/{symbolA})<input inputMode="decimal" value={maximumPrice} onChange={e=>setMaximumPrice(e.target.value)} disabled={disabled} placeholder="0.0"/></label></div>}</>}
+      <label className="tool-field">Slippage tolerance (%)<input inputMode="decimal" value={slippage} onChange={event => setSlippage(event.target.value)} disabled={disabled} /></label>
+      {poolRead?.state !== 'existing' && <label className="tool-field">Initial price {poolRead?.state==='missing' ? '(required for new pool)' : '(only for a new pool)'}<span>{symbolB} per {symbolA}. Verify the price before initializing.</span><input inputMode="decimal" placeholder="Price per token" value={initialPrice} onChange={event => setInitialPrice(event.target.value)} disabled={disabled} /></label>}
+      {(wallet.error || tx.message) && <div className={`tool-alert ${tx.kind === 'error' || wallet.error ? 'error' : tx.kind === 'success' ? 'success' : ''}`} role="status">{wallet.error ?? tx.message}{tx.hash && <a className="tx-link" href={`${deployment.explorer}${tx.hash}`} target="_blank" rel="noopener noreferrer">View transaction <ExternalLink size={13} /></a>}</div>}
+      {wallet.account&&!previewLoading&&(!preview?.a||!preview.b||poolRead?.state==='unavailable')&&<div className="tool-alert error" role="status">Pool or token data could not be verified. <button className="tool-secondary-button" disabled={disabled} onClick={()=>setPreviewRevision(n=>n+1)}>Retry pool read</button></div>}
+      {lowBalance && <div className="tool-alert error" role="status">Insufficient token balance for the entered amount.</div>}
+      {wallet.account && wallet.chainId !== null && wallet.chainId !== networkId && <div className="tool-alert" role="status">Switch your wallet to {deployment.name} when continuing.</div>}
+      <button className="tool-primary" disabled={disabled || (!!wallet.account && (lowBalance||previewLoading||!preview?.a||!preview.b||!poolRead||poolRead.state==='unavailable'))} aria-busy={disabled||previewLoading} onClick={beginReview}><PlusCircle size={18}/> {disabled ? 'Waiting for wallet…' : !wallet.account ? 'Connect wallet' : lowBalance ? 'Insufficient balance' : previewLoading?'Reading pool…':!preview?.a||!preview.b||poolRead?.state==='unavailable'?'Pool data unavailable':'Review position'}</button>
     </section>
-    <aside className="tool-panel liquidity-summary"><div className="position-preview" aria-label="Full-range position preview"><strong>{amountA || '0'} / {amountB || '0'}</strong><div><span>{deployment.name}</span><span>{feeLabel} fee · full range</span></div><svg viewBox="0 0 300 90" aria-hidden="true"><path d="M10 70V25H290V70" /></svg><div><span>All prices</span><span>Preview · not a live quote</span></div></div><h2 className="tool-section-title">Transaction details</h2><dl><div><dt>Protocol</dt><dd>Uniswap V3</dd></div><div><dt>Network</dt><dd>{deployment.name}</dd></div><div><dt>Position range</dt><dd>Full range</dd></div><div><dt>Fee tier</dt><dd>{feeLabel}</dd></div><div><dt>Approval policy</dt><dd>Exact amounts</dd></div><div><dt>Position type</dt><dd>Transferable NFT</dd></div></dl><p>Full-range positions stay active across all prices but may earn less than concentrated positions. Token contracts, balances, pool state, approvals, and transactions are read directly from the selected network.</p></aside>
+    <aside className="tool-panel liquidity-summary"><div className="liquidity-pair"><div><TokenIcon chainId={networkId} address={tokenA} name={symbolA} size={38}/><TokenIcon chainId={networkId} address={tokenB} name={symbolB} size={38}/></div><h2>{symbolA} / {symbolB}</h2><span>{deployment.name} · {feeLabel}</span></div><div className="position-preview" aria-label="Pool price and position range"><span className="tool-section-copy">Pool price</span><strong>{previewLoading?'Loading…':poolRead?.state==='existing'?`${displayPoolPrice(poolRead.price)} ${symbolB}`:poolRead?.state==='missing'?'New pool':'Unavailable'}</strong><div><span>{poolRead?.state==='existing'?`per ${symbolA} · On-chain read`:poolRead?.state==='missing'?'No pool at this fee tier':previewLoading?'Reading Uniswap V3':'Price could not be verified'}</span></div><div className="range-line" aria-hidden="true"/><div><span>Minimum price</span><span>Maximum price</span></div><div><b>{range==='full'?'0':minimumPrice||'—'}</b><b>{range==='full'?'∞':maximumPrice||'—'}</b></div></div><h2 className="tool-section-title">Transaction details</h2><dl><div><dt>Protocol</dt><dd>Uniswap V3</dd></div><div><dt>Network</dt><dd>{deployment.name}</dd></div><div><dt>Position range</dt><dd>{increase?'Existing range':range==='full'?'Full range':'Custom range'}</dd></div><div><dt>Fee tier</dt><dd>{feeLabel}</dd></div><div><dt>Approval policy</dt><dd>Exact amounts</dd></div><div><dt>Position type</dt><dd>Transferable NFT</dd></div></dl><p>Custom ranges earn fees only while in range and may be single-sided outside the range. Full-range positions cover all usable prices. Incorrect initial prices may expose new deposits to arbitrage. Only wrapped native tokens such as WETH are supported.</p></aside>
     </div>
-    <section className="tool-panel positions-panel"><div className="positions-heading"><div><h2 className="tool-section-title">Your positions</h2><p className="tool-section-copy">Read Uniswap V3 position NFTs owned by the connected wallet on {deployment.name}.</p></div><button className="tool-secondary-button" disabled={disabled || positionsState === 'loading'} aria-busy={positionsState === 'loading'} onClick={loadPositions}>{positionsState === 'loading' ? 'Loading…' : 'Load positions'}</button></div>{positionsError && <div className="tool-alert error">{positionsError}</div>}{positionsState === 'ready' && positions.length === 0 && <p className="positions-empty">No Uniswap V3 positions found for this wallet on {deployment.name}.</p>}{positions.length > 0 && <div className="positions-list">{positions.map(item => <article key={item.tokenId.toString()}><div><span>Position #{item.tokenId.toString()}</span><strong>{item.token0.symbol} / {item.token1.symbol}</strong><small>{Number(item.fee) / 10_000}% fee · liquidity {item.liquidity.toString()}</small><small>Owed: {formatUnits(item.owed0, item.token0.decimals)} {item.token0.symbol} · {formatUnits(item.owed1, item.token1.decimals)} {item.token1.symbol}</small></div><div><button disabled={disabled} onClick={() => removePosition(item, 25)}>Remove 25%</button><button disabled={disabled} onClick={() => removePosition(item, 50)}>Remove 50%</button><button className="danger" disabled={disabled} onClick={() => removePosition(item, 100)}>Remove all</button></div></article>)}</div>}</section>
-    <dialog ref={reviewDialog} className="review-dialog" onClose={() => setReviewing(false)} aria-labelledby="liquidity-review-title"><div className="review-dialog-head"><div><span>TRANSACTION REVIEW</span><h2 id="liquidity-review-title">Confirm position details</h2></div><button aria-label="Close review" onClick={() => setReviewing(false)}><X size={18} /></button></div><div className="review-assets"><div><span>Token A</span><strong>{amountA}</strong><small>{tokenA}</small></div><div><span>Token B</span><strong>{amountB}</strong><small>{tokenB}</small></div></div><dl className="review-list"><div><dt>Network</dt><dd>{deployment.name}</dd></div><div><dt>Protocol</dt><dd>Uniswap V3</dd></div><div><dt>Fee tier</dt><dd>{feeLabel}</dd></div><div><dt>Range</dt><dd>Full range</dd></div><div><dt>Maximum slippage</dt><dd>{slippage}%</dd></div><div><dt>Approvals</dt><dd>Exact token amounts</dd></div></dl><div className="liquidity-warning"><AlertTriangle size={16} /><span>If this pool does not exist, the entered initial price can initialize it. Verify both contract addresses and amounts before continuing.</span></div><div className="review-dialog-actions"><button className="tool-secondary-button" onClick={() => setReviewing(false)}>Go back</button><button className="tool-primary" onClick={() => { setReviewing(false); submit(); }}>Continue to wallet</button></div></dialog>
+    <section className="tool-panel positions-panel"><div className="positions-heading"><div><h2 className="tool-section-title">Your positions</h2><p className="tool-section-copy">Uniswap V3 positions on {deployment.name}.</p></div><button className="tool-secondary-button" disabled={disabled || (positionsCurrent && positionsState === 'loading')} aria-busy={positionsCurrent && positionsState === 'loading'} onClick={()=>wallet.account?void loadPositions():void wallet.connect()}>{!wallet.account?'Connect wallet':positionsCurrent&&positionsState==='loading'?'Loading…':positionsCurrent&&positionsState==='ready'?'Refresh positions':'Load positions'}</button></div>{positionsCurrent&&positionsError&&<div className="tool-alert error" role="alert">{positionsError}</div>}{!wallet.account&&<p className="positions-empty">Connect your wallet to view and manage liquidity.</p>}{wallet.account&&(!positionsCurrent||positionsState==='idle')&&<p className="positions-empty">Load positions to see your existing NFTs.</p>}{positionsCurrent&&positionsState==='ready'&&!displayPositions.length&&<p className="positions-empty">No positions found on {deployment.name}.</p>}{displayPositions.length>0&&<div className="positions-list">{displayPositions.map(item=><article key={item.tokenId.toString()}><div className="position-entry"><div><TokenIcon chainId={networkId} address={item.token0.address} name={item.token0.symbol} size={30}/><TokenIcon chainId={networkId} address={item.token1.address} name={item.token1.symbol} size={30}/></div><div><span>Position #{item.tokenId.toString()}</span><strong>{item.token0.symbol} / {item.token1.symbol}</strong><small>{Number(item.fee)/10000}% fee · liquidity {item.liquidity.toString()}</small><small>Range: {displayedRange(new Token(networkId,item.token0.address,item.token0.decimals),new Token(networkId,item.token1.address,item.token1.decimals),item.tickLower,item.tickUpper).lower} – {displayedRange(new Token(networkId,item.token0.address,item.token0.decimals),new Token(networkId,item.token1.address,item.token1.decimals),item.tickLower,item.tickUpper).upper} {item.token1.symbol}/{item.token0.symbol}</small><small>Previously accrued: {formatUnits(item.owed0,item.token0.decimals)} {item.token0.symbol} · {formatUnits(item.owed1,item.token1.decimals)} {item.token1.symbol}</small></div></div><div><button disabled={disabled} onClick={()=>increasePosition(item)}>Increase</button><button disabled={disabled} onClick={()=>managePosition(item,'collect')}>Collect fees</button><button disabled={disabled||item.liquidity===0n} onClick={()=>managePosition(item,25)}>Remove 25%</button><button disabled={disabled||item.liquidity===0n} onClick={()=>managePosition(item,50)}>Remove 50%</button><button className="danger" disabled={disabled||item.liquidity===0n} onClick={()=>managePosition(item,100)}>Remove all</button></div></article>)}</div>}</section>
+    <dialog ref={reviewDialog} className="review-dialog" onClose={() => setReviewing(false)} aria-labelledby="liquidity-review-title"><div className="review-dialog-head"><div><span>TRANSACTION REVIEW</span><h2 id="liquidity-review-title">Confirm position details</h2></div><button aria-label="Close review" onClick={() => setReviewing(false)}><X size={18} /></button></div><div className="review-assets">{quote&&[quote.token0,quote.token1].map((token,i)=><div key={token.address}><span>{token.symbol} · maximum</span><strong>{formatUnits(i?quote.amount1:quote.amount0,token.decimals)}</strong><small title={token.address}>{token.address}</small></div>)}</div><dl className="review-list"><div><dt>Network</dt><dd>{deployment.name}</dd></div><div><dt>Protocol</dt><dd>Uniswap V3</dd></div><div><dt>Fee tier</dt><dd>{feeLabel}</dd></div><div><dt>Actual tick-aligned range</dt><dd>{quote?`${quote.lower} – ${quote.upper} ${symbolB}/${symbolA}`:'—'}</dd></div>{quote&&<><div><dt>Minimum {quote.token0.symbol}</dt><dd>{formatUnits(quote.min0,quote.token0.decimals)}</dd></div><div><dt>Minimum {quote.token1.symbol}</dt><dd>{formatUnits(quote.min1,quote.token1.decimals)}</dd></div>{quote.initialPrice&&<div><dt>Initial price</dt><dd>{quote.initialPrice} {symbolB}/{symbolA}</dd></div>}</>}<div><dt>Maximum slippage</dt><dd>{slippage}%</dd></div><div><dt>Approvals</dt><dd>Exact token amounts</dd></div></dl><div className="liquidity-warning"><AlertTriangle size={16} /><span>{quote&&!quote.poolExists?'This transaction may initialize a new pool. Incorrect initial prices can expose your deposit to arbitrage.':'The reviewed amounts and tick range are enforced by the Uniswap position manager. Market movements can cause the transaction to revert.'}</span></div><div className="review-dialog-actions"><button className="tool-secondary-button" onClick={() => setReviewing(false)}>Go back</button><button className="tool-primary" disabled={!quote||wallet.account?.toLowerCase()!==quote.owner.toLowerCase()} onClick={() => { setReviewing(false); submit(); }}>Continue to wallet</button></div></dialog>
   </ToolShell>;
 }
