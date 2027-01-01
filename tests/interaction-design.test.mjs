@@ -22,8 +22,9 @@ const color = key => {
   const match = tokens.match(new RegExp(`(?:^|\\n)\\s*['"]?${key}['"]?:\\s*'(#\\w{6})'`));
   assert.ok(match, key); return match[1].slice(1);
 };
-for (const [fg,bg] of [['cta-ink','accent'],['text','surface'],['muted','surface'],['muted','raised'],['accent','accent-soft'],['danger','surface'],['warning','surface'],['disabled-text','disabled-bg']]) {
+for (const [fg,bg] of [['cta-ink','accent'],['text','surface'],['muted','surface'],['muted','raised'],['text','input'],['muted','input'],['text','review'],['positive','review'],['warning','review'],['danger','review'],['accent','accent-soft'],['danger','surface'],['warning','surface'],['disabled-text','disabled-bg']]) {
   const [lighter,darker] = [luminance(color(fg)),luminance(color(bg))].sort((a,b)=>b-a);
   assert.ok((lighter+.05)/(darker+.05)>=4.5, 'Insufficient contrast: '+fg+' on '+bg);
 }
+assert.ok((luminance(color('control-border'))+.05)/(luminance(color('input'))+.05)>=3, 'Input border contrast');
 console.log('Interaction states, motion, mobile dialogs and shared colour contrast guards passed.');

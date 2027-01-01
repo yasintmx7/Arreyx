@@ -35,7 +35,17 @@ export const swapWidgetTheme: WidgetTheme = {
   colorSchemes: { dark: { palette }, light: { palette } },
   components: {
     MuiCard: { styleOverrides: { root: { borderRadius: radius.card, boxShadow: 'none', borderColor: colors.border } } },
-    MuiInputCard: { styleOverrides: { root: { borderRadius: radius.card, border: `1px solid ${colors.border}` } } },
+    MuiInputCard: {
+      styleOverrides: {
+        root: {
+          borderRadius: radius.card,
+          border: `1px solid ${colors.border}`,
+          backgroundColor: colors.input,
+          backgroundImage: 'none',
+          '&:focus-within': { borderColor: colors.accent },
+        },
+      },
+    },
     MuiButton: { styleOverrides: { root: { ...action, borderRadius: radius.action, fontWeight: 750, '&.MuiButton-containedPrimary': { color: colors['cta-ink'], backgroundColor: colors.accent, '&:hover': { backgroundColor: colors['primary-hover'] }, '&.Mui-disabled': { color: colors['disabled-text'], backgroundColor: colors['disabled-bg'] } } } } },
     MuiIconButton: { styleOverrides: { root: { ...action, minWidth: 44, borderRadius: radius.action } } },
     MuiDrawer: { styleOverrides: { paper: { borderRadius: `${radius.panel}px ${radius.panel}px 0 0`, backgroundColor: colors.surface } } },

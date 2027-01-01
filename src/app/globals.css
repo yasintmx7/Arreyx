@@ -99,8 +99,8 @@ strong, input, dd { font-variant-numeric: tabular-nums; }
 :where(.ui-button,.tool-primary,.home-primary,.tool-secondary-button,.revoke-button)[aria-busy=true] { cursor: progress; transform: none; }
 :where(.ui-choice,.order-mode button,.chart-ranges button,.chain-dialog li button)[aria-pressed=true], .order-mode .active { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
 :where(.revoke-button,.positions-list .danger) { color: var(--danger); background: color-mix(in srgb,var(--danger) 8%,var(--surface)); border-color: color-mix(in srgb,var(--danger) 30%,var(--border)); }
-.tool-field :is(input,select), .earn-controls :is(input,select), .chain-dialog input, .pool-search, .pool-controls select {
-  width: 100%; min-height: 48px; border: 1px solid var(--border); border-radius: var(--radius-action); padding: 12px; background: var(--bg); color: var(--text); font-size: 15px;
+.tool-field :is(input,select), .earn-controls :is(input,select), .chain-dialog input, .pool-controls select {
+  width: 100%; min-height: 48px; border: 1px solid var(--border); border-radius: var(--radius-action); padding: 12px; background: var(--input); color: var(--text); font-size: 15px;
 }
 :where(input,textarea)::placeholder { color: var(--muted); opacity: .85; }
 .tool-field :is(input,select):focus, .earn-controls :is(input,select):focus, .chain-dialog input:focus { border-color: var(--accent); outline: var(--focus); outline-offset: 1px; }
@@ -118,7 +118,7 @@ strong, input, dd { font-variant-numeric: tabular-nums; }
 .widget-wrap .MuiAppBar-root .MuiButton-root:hover { background: var(--raised); }
 .widget-wrap .MuiInputBase-input { font-family: var(--font-family); }
 .widget-wrap .MuiAvatar-root, .widget-wrap .MuiAvatar-img { border-radius: 50%; }
-.widget-wrap :is([data-testid="widget-reverse-tokens-button"],[data-testid="widget-swap-tokens-button"]) { width: 44px; height: 44px; min-width: 44px; min-height: 44px; border: 4px solid var(--surface); background: var(--raised); color: var(--accent); box-shadow: none; cursor: pointer; }
+.widget-wrap :is([data-testid="widget-reverse-tokens-button"],[data-testid="widget-swap-tokens-button"]) { width: 44px; height: 44px; min-width: 44px; min-height: 44px; border: 4px solid var(--surface); background: var(--raised); color: var(--muted); box-shadow: none; cursor: pointer; }
 .widget-wrap :is([data-testid="widget-swap-tokens-button"],[data-testid="widget-reverse-tokens-button"]) svg { transition: transform var(--ease); }
 .widget-wrap [data-testid="widget-reverse-tokens-button"] svg { transform: rotate(90deg); }
 .widget-wrap [data-testid="widget-reverse-tokens-button"]:active svg { transform: rotate(270deg); }
@@ -256,7 +256,7 @@ strong, input, dd { font-variant-numeric: tabular-nums; }
 /* Transaction workspaces */
 .liquidity-panel-heading, .earn-feature-heading, .earn-market-heading, .orders-top, .orders-context { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); min-width: 0; }
 .liquidity-panel-heading .tool-section-copy { margin: 4px 0 0; }
-.liquidity-asset-card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-4); margin-bottom: var(--space-3); display: grid; gap: 10px; min-width: 0; }
+.liquidity-asset-card { background: var(--input); border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-4); margin-bottom: var(--space-3); display: grid; gap: 10px; min-width: 0; }
 .liquidity-asset-card > div:first-child, .liquidity-asset-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .liquidity-asset-card label { font-weight: 700; font-size: 13px; }
 .liquidity-balance { font-size: 12px; color: var(--muted); text-align: right; overflow-wrap: anywhere; min-width: 0; }
@@ -266,7 +266,7 @@ strong, input, dd { font-variant-numeric: tabular-nums; }
 .liquidity-token-trigger > span:not(.token-icon) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .liquidity-token-trigger svg { flex: 0 0 auto; }
 .liquidity-asset-bottom code { color: var(--muted); font-size: 11px; min-width: 0; overflow-wrap: anywhere; }
-.liquidity-asset-bottom .liquidity-max { padding: 6px 10px; font-size: 11px; color: var(--accent); }
+.liquidity-asset-bottom .liquidity-max { padding: 6px 10px; font-size: 12px; color: var(--muted); }
 .liquidity-fees { margin-top: var(--space-4); }
 .liquidity-fees > div { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin-top: 8px; }
 .liquidity-fees button { padding-inline: 6px; min-width: 0; }
@@ -327,7 +327,7 @@ strong, input, dd { font-variant-numeric: tabular-nums; }
 .cow-widget-panel { max-width: 900px; }
 .order-widget-status { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 10px 14px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--border); }
 .order-status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warning); flex: 0 0 8px; }
-.order-status-dot.ready { background: var(--accent); }
+.order-status-dot.ready { background: var(--positive); }
 .cow-widget-panel > .app-skeleton { inset: 39px 0 auto; padding: 20px; background: var(--surface); }
 .cow-widget-panel iframe { display: block; min-height: 760px; max-width: 100%; }
 @media(max-width:767px) {
@@ -454,7 +454,7 @@ strong, input, dd { font-variant-numeric: tabular-nums; }
 .protocol-heading p { color:var(--muted); font-size:13px; margin:5px 0 0; }
 .earn-native-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--card-gap); margin-bottom:var(--card-gap); }
 .native-vault-card { min-width:0; display:flex; flex-direction:column; align-items:stretch; gap:18px; text-align:left; color:var(--text); cursor:pointer; transition:transform 180ms ease-out,opacity 180ms ease-out; }
-.native-vault-card[aria-pressed=true] { border-color:var(--accent); background:var(--surface-raised,var(--surface)); }
+.native-vault-card[aria-pressed=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
 .native-vault-card:not(:disabled):hover { transform:translateY(-2px); }
 .native-vault-card:not(:disabled):active { transform:scale(.99); }
 .native-vault-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
@@ -588,3 +588,46 @@ strong, input, dd { font-variant-numeric: tabular-nums; }
 .safety-findings { color: var(--warning); font-size: 13px; }
 .safety-findings ul { padding-inline-start: 20px; }
 .safety-scan-detail summary { min-height: var(--tap-size); align-content: center; font-weight: 650; cursor: pointer; }
+
+/* Give editable fields a defined edge, and reserve the stronger surface for review. */
+.tool-field :is(input, select):not(:disabled), .earn-controls :is(input, select), .chain-dialog input {
+  border-color: var(--control-border);
+}
+.tool-field :is(input, select):focus-visible, .earn-controls :is(input, select):focus-visible, .chain-dialog input:focus-visible {
+  border-color: var(--accent);
+}
+.liquidity-asset-card:focus-within { border-color: var(--accent); }
+dialog.review-dialog { background: var(--review); }
+.review-dialog-head { padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.review-dialog .review-assets > div, .review-dialog .pool-review-amounts > div { background: var(--input); }
+
+.swap-shell .header .wallet-button:not(.connected) { background: var(--surface); border-color: var(--border); color: var(--text); }
+.swap-widget input[inputmode="decimal"] { font-weight: 750; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.swap-widget :is([data-testid="widget-from-token-button"],[data-testid="widget-to-token-button"]) { font-weight: 750; }
+.swap-widget [data-testid="widget-transaction-button"] { min-height: 52px; }
+.swap-widget :is(.MuiAppBar-root .MuiIconButton-root, button[data-delay]) { color: var(--muted); }
+.swap-widget button[data-delay] { transition: transform var(--motion-duration) var(--motion-ease), opacity var(--motion-duration) var(--motion-ease); }
+
+.tool-key-figure { display: grid; gap: 5px; min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-action); background: var(--input); }
+.tool-key-figure > span { color: var(--muted); font-size: 12px; }
+.tool-key-figure > strong { color: var(--text); font-size: clamp(16px, 2.6vw, 21px); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tool-key-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.native-vault-card .tool-key-figure > strong { font-size: 17px; }
+.native-vault-card .native-vault-metrics { margin-top: 0; }
+.native-vault-position { justify-content: flex-end; }
+.native-vault-position svg { margin-inline-start: 6px; }
+
+.tool-status-label { display: inline-flex; align-items: center; width: fit-content; gap: 6px; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-action); font-size: 12px; font-weight: 700; line-height: 1.35; }
+.tool-status-label svg { flex: none; }
+.tool-status-label[data-tone="success"] { color: var(--positive); background: color-mix(in srgb, var(--positive) 8%, var(--surface)); border-color: color-mix(in srgb, var(--positive) 26%, var(--border)); }
+.tool-status-label[data-tone="warning"] { color: var(--warning); background: color-mix(in srgb, var(--warning) 8%, var(--surface)); border-color: color-mix(in srgb, var(--warning) 26%, var(--border)); }
+.tool-status-label[data-tone="danger"] { color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); border-color: color-mix(in srgb, var(--danger) 26%, var(--border)); }
+.tool-status-label[data-tone="neutral"] { color: var(--muted); background: var(--input); }
+.tool-activity-heading { align-items: center; }
+.tool-activity-heading > span { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.risk-summary.high { background: color-mix(in srgb, var(--danger) 8%, var(--surface)); border-color: color-mix(in srgb, var(--danger) 30%, var(--border)); }
+.risk-summary.medium { background: color-mix(in srgb, var(--warning) 8%, var(--surface)); border-color: color-mix(in srgb, var(--warning) 30%, var(--border)); }
+@media (max-width: 480px) {
+  .tool-key-figures { grid-template-columns: minmax(0, 1fr); }
+  .tool-activity-step { padding-top: 8px; }
+}

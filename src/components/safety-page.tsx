@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Ban, ExternalLink, Search, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, Ban, CircleHelp, ExternalLink, Search, ShieldCheck, X } from 'lucide-react';
 import { NONFUNGIBLE_POSITION_MANAGER_ADDRESSES } from '@uniswap/sdk-core';
 import { arbitrum, base, bsc, mainnet, polygon } from 'viem/chains';
 import { createPublicClient, encodeFunctionData, erc20Abi, formatUnits, getAddress, http, isAddress } from 'viem';
@@ -100,6 +100,7 @@ export function SafetyPage() {
   const [approvalStatus, setApprovalStatus] = useState('');
   const findings = security ? scanFindings(security) : null;
   const risk = security ? riskSummary(security) : null;
+  const RiskIcon = risk?.tone === 'high' ? AlertTriangle : risk?.tone === 'medium' ? CircleHelp : ShieldCheck;
   const allowanceMatches=!!allowance&&allowance.owner.toLowerCase()===wallet.account?.toLowerCase()&&allowance.chain===networkId&&allowance.token.toLowerCase()===tokenAddress.toLowerCase()&&allowance.spender.toLowerCase()===spenderAddress.toLowerCase();
 
   useEffect(() => {
@@ -244,7 +245,7 @@ export function SafetyPage() {
             <div><strong>{security.token_symbol || 'Token'}</strong><span>{security.token_name || getAddress(tokenAddress)}</span></div>
             <a href={`${network.explorer}/token/${getAddress(tokenAddress)}`} target="_blank" rel="noopener noreferrer">Explorer <ExternalLink size={13}/></a>
           </div>
-          <div className={`risk-summary ${risk.tone}`}><ShieldCheck size={16}/><div><strong>{risk.label}</strong><span>A scan cannot establish that a token is safe.</span></div></div>
+          <div className={`risk-summary ${risk.tone}`}><RiskIcon size={16} aria-hidden="true"/><div><strong>{risk.label}</strong><span>A scan cannot establish that a token is safe.</span></div></div>
           {findings.flagged.length>0&&<div className="safety-findings"><strong>Flagged signals</strong><ul>{findings.flagged.map(label=><li key={label}>{label}</li>)}</ul></div>}
           {findings.unknown.length>0&&<p className="tool-section-copy"><strong>Missing data</strong> {findings.unknown.join(', ')}.</p>}
           <details className="safety-scan-detail"><summary>Full scan details</summary><dl>

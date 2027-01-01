@@ -1,7 +1,7 @@
 'use client';
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, ExternalLink, Landmark, RefreshCw, X } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Check, ExternalLink, Landmark, RefreshCw, X } from 'lucide-react';
 import { createPublicClient, formatUnits, getAddress, http, isAddress, type Address } from 'viem';
 import { base, mainnet } from 'viem/chains';
 import { ToolShell } from './tool-shell';
@@ -96,7 +96,36 @@ export function EarnPage(){
  <div className="protocol-heading earn-list-heading"><div><h2>Available vaults</h2><p role="status">{visibleVaults.length} {visibleVaults.length === 1 ? 'vault' : 'vaults'}</p></div><button className="tool-secondary-button" disabled={busy || refreshing} aria-busy={refreshing} onClick={()=>setRevision(n=>n+1)}><RefreshCw size={16}/>{refreshing?'Reading vaults…':'Refresh vaults'}</button></div>
  <div className="earn-controls native-vault-filters"><label className="tool-field">Network<select aria-label="Filter vault network" value={networkFilter} disabled={busy} onChange={e=>filterVaults(e.target.value,protocolFilter)}><option value="all">All networks</option><option value="1">Ethereum</option><option value="8453">Base</option></select></label><label className="tool-field">Protocol<select aria-label="Filter vault protocol" value={protocolFilter} disabled={busy} onChange={e=>filterVaults(networkFilter,e.target.value)}><option value="all">All protocols</option>{availableProtocols.map(p=><option key={p}>{p}</option>)}</select></label></div>
  {!visibleVaults.length&&<p className="tool-alert" role="status">No vaults match these filters. Choose another network or protocol.</p>}
- <div className="earn-native-grid">{visibleVaults.map(({v,index:i})=>{const row=rows?.[i],s=row?.snapshot;return <button key={v.chainId+":"+v.address} type="button" className="tool-panel native-vault-card" aria-pressed={selected===i} disabled={busy} onClick={()=>{select(i);requestAnimationFrame(()=>{const panel=workspace.current;panel?.focus({preventScroll:true});panel?.scrollIntoView({block:'nearest'});})}}><div className="earn-vault-identity"><TokenIcon chainId={v.chainId} address={v.asset} name={v.assetSymbol} size={42}/><div><h3>{v.name}</h3><span>{v.protocol} · {v.symbol}</span><span className="vault-network-label"><NetworkIcon id={v.chainId} name={vaultNetworks[v.chainId].name} size={16}/>{vaultNetworks[v.chainId].name}</span></div></div><div className="native-vault-metrics"><div><span>{v.rateMethod==='morpho'?'7-day realized APY':'Current annualized APY'}</span><strong className="earn-ready">{s?.apy==null?(!row?'—':'Unavailable'):`${s.apy.toFixed(2)}%`}</strong></div><div><span>Total assets</span><strong>{s?`${shortNumber(s.totalAssets,s.assetDecimals)} ${v.assetSymbol}`:'—'}</strong></div></div><div className="native-vault-position"><span>{!row?'Reading vault…':!s?'Read unavailable':s.wallet?`Withdraw now: ${shortNumber(s.wallet.maxWithdraw,s.assetDecimals)} ${v.assetSymbol}`:'Connect to view withdrawal capacity'}</span><span>{selected===i?'Selected':'Manage'} <ArrowUpRight size={14}/></span></div></button>})}</div>
+ <div className="earn-native-grid">{visibleVaults.map(({ v, index: i }) => {
+   const row = rows?.[i];
+   const snapshot = row?.snapshot;
+   return <button key={v.chainId + ":" + v.address} type="button" className="tool-panel native-vault-card" aria-pressed={selected === i} disabled={busy} onClick={() => {
+     select(i);
+     requestAnimationFrame(() => {
+       const panel = workspace.current;
+       panel?.focus({ preventScroll: true });
+       panel?.scrollIntoView({ block: 'nearest' });
+     });
+   }}>
+     <div className="earn-vault-identity">
+       <TokenIcon chainId={v.chainId} address={v.asset} name={v.assetSymbol} size={42}/>
+       <div><h3>{v.name}</h3><span>{v.protocol} · {v.symbol}</span><span className="vault-network-label"><NetworkIcon id={v.chainId} name={vaultNetworks[v.chainId].name} size={16}/>{vaultNetworks[v.chainId].name}</span></div>
+     </div>
+     <div className="tool-key-figure">
+       <span>Withdraw now</span>
+       {snapshot?.wallet
+         ? <strong>{shortNumber(snapshot.wallet.maxWithdraw,snapshot.assetDecimals)} {v.assetSymbol}</strong>
+         : <span>{!wallet.account ? 'Connect wallet to check' : !row ? 'Reading vault…' : 'Unavailable'}</span>}
+     </div>
+     <div className="native-vault-metrics">
+       <div><span>{v.rateMethod === 'morpho' ? '7-day realized APY' : 'Current annualized APY'}</span><strong>{snapshot?.apy == null ? (!row ? '—' : 'Unavailable') : `${snapshot.apy.toFixed(2)}%`}</strong></div>
+       <div><span>Total assets</span><strong>{snapshot ? `${shortNumber(snapshot.totalAssets,snapshot.assetDecimals)} ${v.assetSymbol}` : '—'}</strong></div>
+     </div>
+     <div className="native-vault-position">
+       <span>{selected === i ? <>Selected <Check size={14} aria-hidden="true"/></> : <>Manage <ArrowUpRight size={14} aria-hidden="true"/></>}</span>
+     </div>
+   </button>;
+ })}</div>
  {visibleVaults.length>0&&<div ref={workspace} className="tool-grid earn-native-workspace" tabIndex={-1} role="region" aria-label={`Manage ${vault.name}`}>
  <section className="tool-panel"><div className="liquidity-panel-heading"><div><h2>{vault.name}</h2><p className="tool-section-copy">{vault.protocol} · {network.name} · {vault.assetSymbol} ↔ {vault.symbol}</p></div><TokenIcon chainId={vault.chainId} address={vault.address} name={vault.symbol} size={38}/></div>
  <TokenDetails address={vault.address} chainId={vault.chainId} symbol={vault.symbol}/>

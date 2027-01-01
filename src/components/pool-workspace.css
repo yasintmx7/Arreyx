@@ -9,10 +9,23 @@
 .pool-intro-protocols .pool-protocol-mark{height:24px;width:24px;font-size:7px}
 .pool-filter-panel{display:grid;gap:14px}
 .pool-filter-main{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
-.pool-search{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-action);padding:0 12px;min-width:0;color:var(--muted);min-height:48px}
+.pool-search{display:flex;align-items:center;gap:10px;background:var(--input);border:1px solid var(--control-border);border-radius:var(--radius-action);padding:0 12px;min-width:0;color:var(--muted);min-height:48px}
 .pool-search:focus-within{border-color:var(--accent)}
 .pool-search input{width:100%;background:transparent;outline:0;border:0;color:var(--text);font-size:14px;min-width:0;padding:12px 0}
-.pool-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.pool-filter-controls { display: grid; gap: 10px; }
+.pool-filter-controls > .tool-field { margin: 0; min-width: 0; }
+.pool-filter-controls select { width: 100%; min-width: 0; font-size: 16px; }
+.pool-extra-filters { min-width: 0; border-top: 1px solid var(--border); }
+.pool-extra-filters[open] .pool-filters { margin-bottom: 10px; }
+.pool-extra-filters summary, .pool-fees summary {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content;
+  cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 650;
+  list-style: none; border-radius: var(--radius-action);
+}
+:is(.pool-extra-filters,.pool-fees) summary::-webkit-details-marker { display: none; }
+:is(.pool-extra-filters,.pool-fees)[open] > summary svg { transform: rotate(180deg); }
+.pool-filter-active { color: var(--accent); background: var(--accent-soft); border-radius: var(--radius-action); padding: 3px 7px; font-size: 11px; }
+.pool-filters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
 .pool-filters .tool-field,.pool-selection .tool-field{margin:0;min-width:0}.pool-filters select,.pool-selection select{width:100%;min-width:0}
 .pool-filters .tool-field>span{display:flex;align-items:center;gap:5px}
 .pool-filter-bottom{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
@@ -24,8 +37,10 @@
 .pool-result-heading p,.pool-market-source{color:var(--muted);font-size:12px;margin-top:5px}
 .pool-market-source{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .pool-results{display:grid;gap:9px}
-.pool-row{display:grid;grid-template-columns:minmax(160px,1.4fr) minmax(120px,.8fr) minmax(240px,2.3fr) auto;align-items:center;gap:14px;padding:15px;min-width:0;transition:transform 180ms ease-out,opacity 180ms ease-out}
+.pool-row{display:grid;grid-template-columns:minmax(180px,1.35fr) minmax(140px,1fr) minmax(110px,.8fr) auto;align-items:center;gap:14px;padding:15px;min-width:0;transition:transform 180ms ease-out,opacity 180ms ease-out}
 .pool-row:hover{transform:translateY(-1px)}
+.pool-row[data-pinned=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
+.pool-row[data-pinned=true] .pool-row-heading .pool-identity-text strong { color: var(--accent); }
 .pool-row-heading{display:flex;align-items:center;gap:5px;min-width:0}
 .pool-identity{display:flex;align-items:center;gap:10px;min-width:0}
 .pool-token-stack{display:flex;align-items:center;flex:none}.pool-token-stack>.token-icon+.token-icon{margin-left:-8px}
@@ -41,6 +56,9 @@
 .pool-row-protocol div>span{color:var(--muted);font-size:10px}
 .pool-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;min-width:0}
 .pool-metrics>div{display:grid;gap:4px;min-width:0}
+.pool-metrics.compact, .pool-fees .pool-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.pool-fees { grid-column: 1 / -1; }
+.pool-fees[open] > .pool-metrics { margin-bottom: 6px; }
 .pool-metrics span,.pool-snapshot span,.pool-position-balances span{font-size:11px;color:var(--muted);line-height:1.35}
 .pool-metrics b{font-variant-numeric:tabular-nums;font-size:14px;overflow-wrap:anywhere;font-weight:650}
 .pool-review-button{min-height:44px;white-space:nowrap;justify-content:center;font-size:12px}
@@ -87,9 +105,9 @@
 .pool-review-amounts>div{display:grid;gap:5px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-action);padding:12px;min-width:0;overflow-wrap:anywhere}
 .pool-review-amounts span,.pool-review-amounts small{color:var(--muted);font-size:12px}
 .pool-action-dialog .review-list dd{overflow-wrap:anywhere;min-width:0}
-@media(max-width:1100px){.pool-row{grid-template-columns:1fr 1fr auto}.pool-row .pool-metrics{grid-column:1/-1;grid-row:2}.pool-row .pool-review-button{grid-column:3;grid-row:1}.pool-row-heading{justify-content:space-between}}
+@media(max-width:1100px){.pool-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.pool-row-actions{grid-column:1/-1}.pool-row-heading{justify-content:space-between}}
 @media(max-width:780px){.pool-intro-protocols{gap:8px}.pool-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.pool-workspace-tabs{max-width:none}.pool-metrics{gap:8px}.pool-snapshot,.pool-position-balances{grid-template-columns:repeat(2,minmax(0,1fr))}.pool-manage-heading>div:last-child{justify-content:end}.pool-selection{align-items:stretch;flex-direction:column}.pool-selection>.tool-secondary-button{width:100%}.pool-search input{font-size:16px}.pool-filters select{font-size:16px}}
-@media(max-width:520px){.pool-intro-protocols{margin-top:12px}.pool-workspace-tabs button{flex-direction:column;font-size:11px;gap:4px;padding:7px 4px;min-height:54px}.pool-row{grid-template-columns:minmax(0,1fr) auto;gap:11px;padding:14px}.pool-row-heading{grid-column:1/-1}.pool-row-protocol{grid-row:2;grid-column:1}.pool-row .pool-review-button{grid-row:2;grid-column:2}.pool-row .pool-metrics{grid-row:3;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--border);padding-top:10px;gap:10px 16px}.pool-metrics b{font-size:15px}.pool-filter-main{grid-template-columns:minmax(0,1fr)}.pool-filter-main>button{justify-content:center}.pool-filter-bottom>div{gap:5px}.pool-filter-bottom button{font-size:11px;padding:6px 8px}.pool-market-source{font-size:10px}.pool-detail-identity{align-items:start;flex-direction:column;gap:10px}.pool-detail-dialog .pool-metrics{grid-template-columns:1fr 1fr}.pool-manage-heading{align-items:start;flex-direction:column;gap:10px}.pool-manage-heading>div:last-child{justify-content:start}.pool-manual-position{align-items:stretch;flex-direction:column}.pool-position-actions button{flex:1 1 auto;min-height:44px}.pool-range-preview{padding:15px}.pool-review-amounts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.pool-intro-protocols{margin-top:12px}.pool-workspace-tabs button{flex-direction:column;font-size:11px;gap:4px;padding:7px 4px;min-height:54px}.pool-row{grid-template-columns:minmax(0,1fr) auto;gap:11px;padding:14px}.pool-row-heading{grid-column:1/-1}.pool-row-protocol{grid-row:3;grid-column:1/-1}.pool-row > .pool-metrics{grid-row:2;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--border);padding-top:10px;gap:10px 16px}.pool-metrics b{font-size:15px}.pool-filter-main{grid-template-columns:minmax(0,1fr) auto;gap:6px}.pool-filter-main>button{justify-content:center;padding-inline:9px;font-size:12px}.pool-filter-bottom>div{gap:5px}.pool-filter-bottom button{font-size:11px;padding:6px 8px}.pool-market-source{font-size:10px}.pool-detail-identity{align-items:start;flex-direction:column;gap:10px}.pool-detail-dialog .pool-metrics{grid-template-columns:1fr 1fr}.pool-manage-heading{align-items:start;flex-direction:column;gap:10px}.pool-manage-heading>div:last-child{justify-content:start}.pool-manual-position{align-items:stretch;flex-direction:column}.pool-position-actions button{flex:1 1 auto;min-height:44px}.pool-range-preview{padding:15px}.pool-review-amounts{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.pool-row,.pool-workspace-tabs button,.pool-favourite{transition:none;transform:none!important}}
 .pool-manual-address{display:grid;grid-template-columns:minmax(120px,.7fr) minmax(0,2fr) auto;align-items:end;gap:12px;margin-bottom:var(--card-gap)}.pool-manual-address .tool-field{margin:0;min-width:0}.pool-manual-address input{min-width:0;width:100%}@media(max-width:780px){.pool-manual-address{grid-template-columns:1fr}.pool-manual-address input,.pool-manual-address select{font-size:16px}}
 
@@ -115,9 +133,14 @@
 .pool-position-actions[hidden] { display: none; }
 .pool-comparison h2 { margin-bottom: 10px; }
 .pool-comparison h2 small { color: var(--muted); font-size: 13px; font-weight: 600; }
-.pool-comparison-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-.pool-comparison-grid article { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-action); }
-.pool-comparison-grid .review-list dd { max-width: 65%; }
+.pool-comparison-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-block: 8px 12px; }
+.pool-comparison-table :is(th,td) { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.pool-comparison-table th { font-weight: 650; }
+.pool-comparison-table th:first-child { width: 27%; color: var(--muted); }
+.pool-comparison-table :is(tbody, tfoot) { font-size: 13px; font-variant-numeric: tabular-nums; }
+.pool-comparison-table thead th { background: var(--input); }
+.pool-comparison-table tfoot td { border-bottom: 0; }
+.pool-comparison-table .tool-secondary-button { padding-inline: 10px; }
 .pool-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .pool-row-actions button { font-size: 12px; }
 .pool-view-share { margin-bottom: 12px; }
@@ -125,5 +148,8 @@
   .pool-row-actions { grid-column: 1 / -1; justify-content: flex-end; }
 }
 @media (max-width: 520px) {
-  .pool-comparison-grid { grid-template-columns: minmax(0,1fr); }
+  .pool-comparison-table :is(th,td) { padding-inline: 6px; font-size: 12px; }
+  .pool-comparison-table .pool-identity { flex-direction: column; align-items: start; gap: 6px; }
+  .pool-comparison-table .pool-token-stack { flex-wrap: wrap; }
+  .pool-comparison-table .pool-identity-text strong { font-size: 13px; }
 }
