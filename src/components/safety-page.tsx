@@ -23,24 +23,46 @@ type NetworkId = keyof typeof safetyNetworks;
 type SecurityResult = Record<string, string | null | undefined>;
 type Allowance = { owner:string;token:string;spender:string;chain:number;symbol: string; decimals: number; raw: bigint; formatted: string };
 
-function flag(value: string | null | undefined, inverse = false) {
-  if (value == null) return 'Unknown';
-  const active = value === '1';
-  return (inverse ? !active : active) ? 'Yes' : 'No';
+const securityFields = [
+  ['is_honeypot', 'Honeypot'],
+  ['is_open_source', 'Open source'],
+  ['is_proxy', 'Proxy contract'],
+  ['owner_change_balance', 'Owner can change balances'],
+  ['hidden_owner', 'Hidden owner'],
+  ['cannot_sell_all', 'Cannot sell all'],
+  ['transfer_pausable', 'Transfer pausable'],
+  ['is_blacklisted', 'Blacklist controls'],
+  ['selfdestruct', 'Self-destruct capability'],
+  ['external_call', 'External calls'],
+] as const;
+
+function flag(value: string | null | undefined) {
+  return value === '1' ? 'Yes' : value === '0' ? 'No' : 'Unknown';
+}
+
+function numericField(value: unknown) {
+  if (typeof value !== 'number' && (typeof value !== 'string' || value.trim() === '')) return null;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? number : null;
 }
 
 function riskSummary(result: SecurityResult) {
   const critical = ['is_honeypot', 'cannot_sell_all', 'hidden_owner', 'owner_change_balance'];
   const warnings = ['transfer_pausable', 'is_blacklisted', 'selfdestruct', 'external_call'];
-  const criticalCount = critical.filter(key => result[key] === '1').length;
-  const warningCount = warnings.filter(key => result[key] === '1').length;
-  const buyTax = Number(result.buy_tax ?? 0);
-  const sellTax = Number(result.sell_tax ?? 0);
-  const highTax = Math.max(buyTax, sellTax) >= 0.05;
-  const count = criticalCount + warningCount + (highTax ? 1 : 0);
-  if (criticalCount) return { tone: 'high', label: `${count} elevated signal${count === 1 ? '' : 's'}` };
-  if (count || result.is_open_source === '0') return { tone: 'medium', label: `${Math.max(count, 1)} caution signal${Math.max(count, 1) === 1 ? '' : 's'}` };
-  return { tone: 'low', label: 'No flagged signals in this scan' };
+  if (critical.some(key => result[key] === '1')) return { tone: 'high', label: 'Elevated token risk' };
+  const taxes = [numericField(result.buy_tax), numericField(result.sell_tax)];
+  if (warnings.some(key => result[key] === '1') || result.is_open_source === '0' || taxes.some(tax => tax !== null && tax >= 0.05)) {
+    return { tone: 'medium', label: 'Caution signals found' };
+  }
+  if (securityFields.some(([key]) => flag(result[key]) === 'Unknown') || taxes.includes(null)) {
+    return { tone: 'medium', label: 'Incomplete scan' };
+  }
+  return { tone: 'neutral', label: 'No flagged signals reported' };
+}
+
+function taxValue(value: string | null | undefined) {
+  const ratio = numericField(value);
+  return ratio === null ? 'Unknown' : new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 3 }).format(ratio);
 }
 
 export function SafetyPage() {
@@ -52,9 +74,15 @@ export function SafetyPage() {
   const [security, setSecurity] = useState<SecurityResult | null>(null);
   const [allowance, setAllowance] = useState<Allowance | null>(null);
   const [busy, setBusy] = useState<'scan' | 'allowance' | 'revoke' | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [approvalError, setError] = useState<string | null>(null);
   const network = safetyNetworks[networkId];
-  const allowanceMatches=!!allowance&&allowance.owner.toLowerCase()===wallet.account?.toLowerCase()&&allowance.chain===networkId&&allowance.token.toLowerCase()===token.toLowerCase()&&allowance.spender.toLowerCase()===spender.toLowerCase();
+  const tokenAddress = token.trim();
+  const spenderAddress = spender.trim();
+  const manager = NONFUNGIBLE_POSITION_MANAGER_ADDRESSES[networkId];
+  const lifiSpender = catalog.chains.find(chain => chain.id === networkId)?.diamondAddress;
+  const risk = security ? riskSummary(security) : null;
+  const allowanceMatches=!!allowance&&allowance.owner.toLowerCase()===wallet.account?.toLowerCase()&&allowance.chain===networkId&&allowance.token.toLowerCase()===tokenAddress.toLowerCase()&&allowance.spender.toLowerCase()===spenderAddress.toLowerCase();
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -71,40 +99,57 @@ export function SafetyPage() {
   }, []);
 
   function changeNetwork(next: NetworkId) {
-    setNetworkId(next); setSecurity(null); setAllowance(null); setError(null);
+    setNetworkId(next); setSecurity(null); setAllowance(null); setScanError(null); setError(null);
     setSpender(NONFUNGIBLE_POSITION_MANAGER_ADDRESSES[next] ?? '');
   }
 
   async function scanToken() {
+    if (busy) return;
+    setScanError(null);
+    setSecurity(null);
+    if (!isAddress(tokenAddress)) {
+      setScanError('Enter a valid token contract address.');
+      return;
+    }
+    setBusy('scan');
     try {
-      if (!isAddress(token)) throw new Error('Enter a valid token contract address.');
-      setBusy('scan'); setError(null); setSecurity(null);
-      const response = await fetch(`https://api.gopluslabs.io/api/v1/token_security/${networkId}?contract_addresses=${getAddress(token)}`,{signal:AbortSignal.timeout(12_000)});
+      const address = getAddress(tokenAddress);
+      const response = await fetch(`https://api.gopluslabs.io/api/v1/token_security/${networkId}?contract_addresses=${address}`, {
+        signal: AbortSignal.timeout(12_000),
+      });
       if (!response.ok) throw new Error(`Token-security service returned ${response.status}.`);
       const body: { code?: number; result?: Record<string, SecurityResult>; message?: string } = await response.json();
-      const result = body.result?.[token.toLowerCase()] ?? body.result?.[getAddress(token).toLowerCase()];
+      const result = body.result?.[address.toLowerCase()];
       if (!result) throw new Error(body.message || 'No security record was returned for this token.');
       setSecurity(result);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Token scan failed.'); }
-    finally { setBusy(null); }
+    } catch (reason) {
+      setScanError(reason instanceof Error ? reason.message : 'Token scan failed.');
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function inspectAllowance() {
+    if (busy) return;
+    setError(null);
+    setAllowance(null);
+    if (!isAddress(tokenAddress) || !isAddress(spenderAddress)) {
+      setError('Enter valid token and spender contract addresses.');
+      return;
+    }
     try {
       setBusy('allowance');
       const account = wallet.account ?? await wallet.connect();
       if (!account) throw new Error(wallet.error ?? 'Connect an EVM wallet to inspect this allowance.');
-      if (!isAddress(token) || !isAddress(spender)) throw new Error('Enter valid token and spender contract addresses.');
-      setBusy('allowance'); setError(null); setAllowance(null);
-      const client = createPublicClient({ chain: network.chain, transport: http(rpcUrlFor(networkId)) });
-      const tokenAddress = getAddress(token);
+      const client = createPublicClient({ chain: network.chain, transport: http(rpcUrlFor(networkId), { timeout: 12_000, retryCount: 0 }) });
+      const contract = getAddress(tokenAddress);
       const [symbol, decimals, raw] = await Promise.all([
-        client.readContract({ address: tokenAddress, abi: erc20Abi, functionName: 'symbol' }),
-        client.readContract({ address: tokenAddress, abi: erc20Abi, functionName: 'decimals' }),
-        client.readContract({ address: tokenAddress, abi: erc20Abi, functionName: 'allowance', args: [getAddress(account), getAddress(spender)] }),
+        client.readContract({ address: contract, abi: erc20Abi, functionName: 'symbol' }),
+        client.readContract({ address: contract, abi: erc20Abi, functionName: 'decimals' }),
+        client.readContract({ address: contract, abi: erc20Abi, functionName: 'allowance', args: [getAddress(account), getAddress(spenderAddress)] }),
       ]);
-      setAllowance({ owner:account,token:tokenAddress,spender:getAddress(spender),chain:networkId,symbol, decimals, raw, formatted: formatUnits(raw, decimals) });
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Allowance lookup failed.'); }
+      setAllowance({ owner:account,token:contract,spender:getAddress(spenderAddress),chain:networkId,symbol, decimals, raw, formatted: formatUnits(raw, decimals) });
+    } catch (reason) { setError(reason instanceof Error ? reason.message.split('\n')[0] : 'Allowance lookup failed.'); }
     finally { setBusy(null); }
   }
 
@@ -125,20 +170,66 @@ export function SafetyPage() {
     finally { setBusy(null); }
   }
 
-  return <ToolShell active="safety" title="Safety center" subtitle="Inspect token risk signals and revoke real ERC-20 allowances." account={wallet.account} onConnect={wallet.connect} wide>
-    {error && <div className="tool-alert error">{error}</div>}
-    <div className="tool-grid safety-grid"><section className="tool-panel"><h2 className="tool-section-title"><ShieldCheck size={19} /> Token scanner</h2><p className="tool-section-copy">Security fields are requested live from GoPlus. Unknown fields stay unknown rather than being treated as safe.</p>
-      <label className="tool-field">Network<select disabled={busy!==null} value={networkId} onChange={event => changeNetwork(Number(event.target.value) as NetworkId)}>{Object.entries(safetyNetworks).map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}</select></label>
-      <label className="tool-field">Token contract<input disabled={busy!==null} value={token} onChange={event => { setToken(event.target.value); setSecurity(null); setAllowance(null); }} spellCheck={false} /></label>
-      <button className="tool-primary" disabled={busy !== null} aria-busy={busy === 'scan'} onClick={scanToken}><Search size={17} /> {busy === 'scan' ? 'Scanning…' : 'Scan token'}</button>
-      {security && <div className="security-results"><div className="security-token"><div><strong>{security.token_symbol || 'Token'}</strong><span>{security.token_name || getAddress(token)}</span></div><a href={`${network.explorer}/token/${getAddress(token)}`} target="_blank" rel="noopener noreferrer">Explorer <ExternalLink size={13} /></a></div><div className={`risk-summary ${riskSummary(security).tone}`}><ShieldCheck size={16} /><div><strong>{riskSummary(security).label}</strong><span>Review every field below. A scan cannot guarantee a token is safe.</span></div></div><dl><div><dt>Honeypot</dt><dd>{flag(security.is_honeypot)}</dd></div><div><dt>Open source</dt><dd>{flag(security.is_open_source)}</dd></div><div><dt>Proxy contract</dt><dd>{flag(security.is_proxy)}</dd></div><div><dt>Owner can change balances</dt><dd>{flag(security.owner_change_balance)}</dd></div><div><dt>Hidden owner</dt><dd>{flag(security.hidden_owner)}</dd></div><div><dt>Cannot sell all</dt><dd>{flag(security.cannot_sell_all)}</dd></div><div><dt>Buy tax</dt><dd>{security.buy_tax == null ? 'Unknown' : `${Number(security.buy_tax) * 100}%`}</dd></div><div><dt>Sell tax</dt><dd>{security.sell_tax == null ? 'Unknown' : `${Number(security.sell_tax) * 100}%`}</dd></div><div><dt>Holder count</dt><dd>{security.holder_count ? Number(security.holder_count).toLocaleString() : 'Unknown'}</dd></div><div><dt>Transfer pausable</dt><dd>{flag(security.transfer_pausable)}</dd></div></dl></div>}
+  function changeSpender(value: string) {
+    setSpender(value.trim());
+    setAllowance(null);
+    setError(null);
+  }
+
+  return <ToolShell active="safety" title="Token safety" subtitle="Check a token for risk signals and review a wallet’s ERC-20 approval." account={wallet.account} onConnect={wallet.connect} wide hideContext>
+    <section className="tool-panel safety-target" aria-label="Token to check">
+      <label className="tool-field">Network
+        <select disabled={busy !== null} value={networkId} onChange={event => changeNetwork(Number(event.target.value) as NetworkId)}>
+          {Object.entries(safetyNetworks).map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}
+        </select>
+      </label>
+      <label className="tool-field">Token contract
+        <input disabled={busy !== null} value={token} onKeyDown={event => { if (event.key === 'Enter') void scanToken(); }}
+          onChange={event => { setToken(event.target.value.trim()); setSecurity(null); setAllowance(null); setScanError(null); setError(null); }}
+          placeholder="0x…" autoComplete="off" autoCapitalize="none" spellCheck={false}/>
+      </label>
     </section>
-    <section className="tool-panel"><h2 className="tool-section-title"><Ban size={19} /> Approval manager</h2><p className="tool-section-copy">Inspect one exact token/spender pair directly on-chain, then set its allowance to zero from your wallet.</p>
-      <label className="tool-field">Spender contract<input disabled={busy!==null} value={spender} onChange={event => { setSpender(event.target.value); setAllowance(null); }} placeholder="Protocol spender address" spellCheck={false} /></label>
-      <div className="spender-shortcuts"><button disabled={busy!==null} onClick={() => {setSpender(NONFUNGIBLE_POSITION_MANAGER_ADDRESSES[networkId] ?? '');setAllowance(null);}}>Uniswap V3 manager</button><button disabled={busy!==null||!catalog.chains.find(c=>c.id===networkId)?.diamondAddress} onClick={() => {setSpender(catalog.chains.find(c=>c.id===networkId)?.diamondAddress??'');setAllowance(null);}}>LI.FI diamond</button></div>
-      <button className="tool-secondary-button" disabled={busy !== null} aria-busy={busy === 'allowance'} onClick={inspectAllowance}>{busy === 'allowance' ? 'Reading allowance…' : 'Inspect allowance'}</button>
-      {allowance && allowanceMatches && <div className="allowance-card"><span>Current allowance</span><strong>{allowance.formatted} {allowance.symbol}</strong><small>{allowance.raw === 0n ? 'No approval is active for this pair.' : 'This spender can transfer up to this amount.'}</small>{allowance.raw > 0n && <button className="revoke-button" disabled={busy !== null} aria-busy={busy === 'revoke'} onClick={revoke}><AlertTriangle size={16} /> {busy === 'revoke' ? 'Waiting for wallet…' : 'Revoke allowance'}</button>}</div>}
-      <p className="safety-note">Approval discovery requires a token and spender address. This tool reads and revokes the exact pair you enter; it does not claim to enumerate every historical approval.</p>
-    </section></div>
+    <div className="tool-grid safety-grid">
+      <section className="tool-panel">
+        <h2 className="tool-section-title"><ShieldCheck size={19}/> Token scan</h2>
+        <p className="tool-section-copy">GoPlus reports contract controls, trading restrictions and taxes. Some fields may be unavailable.</p>
+        <button className="tool-primary" disabled={busy !== null} aria-busy={busy === 'scan'} onClick={scanToken}>
+          <Search size={17}/> {busy === 'scan' ? 'Scanning…' : 'Scan token'}
+        </button>
+        {scanError && <p className="tool-alert error" role="alert">{scanError}</p>}
+        {security && risk && <div className="security-results" aria-live="polite">
+          <div className="security-token">
+            <div><strong>{security.token_symbol || 'Token'}</strong><span>{security.token_name || getAddress(tokenAddress)}</span></div>
+            <a href={`${network.explorer}/token/${getAddress(tokenAddress)}`} target="_blank" rel="noopener noreferrer">Explorer <ExternalLink size={13}/></a>
+          </div>
+          <div className={`risk-summary ${risk.tone}`}><ShieldCheck size={16}/><div><strong>{risk.label}</strong><span>A scan cannot establish that a token is safe.</span></div></div>
+          <dl>
+            {securityFields.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{flag(security[key])}</dd></div>)}
+            <div><dt>Buy tax</dt><dd>{taxValue(security.buy_tax)}</dd></div>
+            <div><dt>Sell tax</dt><dd>{taxValue(security.sell_tax)}</dd></div>
+            <div><dt>Holder count</dt><dd>{numericField(security.holder_count)?.toLocaleString('en-US') ?? 'Unknown'}</dd></div>
+          </dl>
+        </div>}
+      </section>
+      <section className="tool-panel">
+        <h2 className="tool-section-title"><Ban size={19}/> Approval manager</h2>
+        <p className="tool-section-copy">Read the connected wallet’s allowance for the selected token and one spender. Revoking sets that allowance to zero.</p>
+        <form onSubmit={event => { event.preventDefault(); void inspectAllowance(); }}>
+          <label className="tool-field">Spender contract<input disabled={busy !== null} value={spender} onChange={event => changeSpender(event.target.value)} placeholder="0x…" autoComplete="off" autoCapitalize="none" spellCheck={false}/></label>
+          <div className="spender-shortcuts">
+            {manager && <button type="button" disabled={busy !== null} onClick={() => changeSpender(manager)}>Uniswap V3 manager</button>}
+            {lifiSpender && <button type="button" disabled={busy !== null} onClick={() => changeSpender(lifiSpender)}>LI.FI diamond</button>}
+          </div>
+          <button type="submit" className="tool-secondary-button" disabled={busy !== null} aria-busy={busy === 'allowance'}>{busy === 'allowance' ? 'Reading allowance…' : wallet.account ? 'Inspect allowance' : 'Connect & inspect'}</button>
+        </form>
+        {approvalError && <p className="tool-alert error" role="alert">{approvalError}</p>}
+        {allowance && allowanceMatches && <div className="allowance-card" aria-live="polite">
+          <span>Current allowance on {network.name}</span>
+          <strong>{allowance.formatted} {allowance.symbol}</strong>
+          <small>{allowance.raw === 0n ? 'No approval is active for this token and spender.' : 'This spender can transfer up to this amount.'}</small>
+          {allowance.raw > 0n && <button className="revoke-button" disabled={busy !== null} aria-busy={busy === 'revoke'} onClick={revoke}><AlertTriangle size={16}/> {busy === 'revoke' ? 'Revocation in progress…' : 'Revoke allowance'}</button>}
+        </div>}
+      </section>
+    </div>
   </ToolShell>;
 }

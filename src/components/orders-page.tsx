@@ -1,6 +1,6 @@
 'use client';
 import dynamic from 'next/dynamic';
-import { Clock3, ExternalLink, ListFilter, RefreshCw, ShieldCheck, Wallet, ArrowRight } from 'lucide-react';
+import { Clock3, ExternalLink, ListFilter, RefreshCw, ShieldCheck, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CowSwapWidgetParams, CowSwapWidgetPalette, TradeType, EthereumProvider } from '@cowprotocol/widget-react';
 import { CowWidgetEvents, type CowWidgetEventListeners } from '@cowprotocol/events';
@@ -40,7 +40,7 @@ function TwapFrame({chainId,provider,listeners,onRetry}:{chainId:OrderChain;prov
    <div className="order-widget-status" role="status"><span className={`order-status-dot ${load==='ready'?'ready':''}`}/>{load==='ready'?'CoW Protocol · Interface ready':load==='loading'?'Connecting to CoW Protocol…':load==='slow'?'Waiting for provider':'Embedded interface unavailable'}</div>
    {(load==='error'||load==='slow')&&<div className="twap-recovery"><strong>{load==='error'?'Unable to load the embedded order form':'The provider is taking longer than expected'}</strong><p>Retry the embedded form or open the same TWAP market on CoW Swap. If you already submitted a schedule, inspect its status before retrying.</p><div><button type="button" className="tool-secondary-button" onClick={onRetry}><RefreshCw size={15}/> Retry</button><a href={twapProviderLink(chainId)} target="_blank" rel="noopener noreferrer" className="tool-secondary-button">Open TWAP <ExternalLink size={15}/></a></div></div>}
    {load==='loading'&&<Skeleton label="Connecting to CoW Protocol"/>}
-   {load!=='error'&&<div className="twap-provider-frame" aria-hidden={load!=='ready'}><CowSwapWidget params={params} provider={provider} listeners={listeners} onReady={ready} onLoadingError={error} enableSafeSdkBridge={false}/></div>}
+   {load!=='error'&&<div className="twap-provider-frame" inert={load!=='ready'}><CowSwapWidget params={params} provider={provider} listeners={listeners} onReady={ready} onLoadingError={error} enableSafeSdkBridge={false}/></div>}
  </section>
 }
 
@@ -73,21 +73,30 @@ function TwapWorkspace({wallet}:{wallet:WalletState}){
    </div>
    <aside className="tool-panel twap-guide">
     <div className="protocol-heading"><h2>Execution schedule</h2><NetworkIcon id={chainId} name={orderNetworks[chainId].name} size={30}/></div>
-    <div className="twap-schedule-illustration"><div className="twap-schedule-caps"><span>Start</span><span>End</span></div><div className="twap-slices" aria-hidden="true">{[1,2,3,4].map(n=><span key={n}><i/>{n}</span>)}</div><p>Example · four equal execution windows</p></div>
-    <ol className="twap-steps"><li><span>1</span><div><strong>Choose a market</strong><p>Select your ERC-20 pair and amount using the provider form.</p></div></li><li><span>2</span><div><strong>Set the schedule</strong><p>Choose duration, parts and minimum received. Check the provider’s network availability and minimum part size.</p></div></li><li><span>3</span><div><strong>Review and authorize</strong><p>Review any approval and setup transaction in your wallet. A configured schedule is not an immediate fill.</p></div></li></ol>
-    <div className="tool-alert"><ShieldCheck size={18}/> Scheduled parts can expire unfilled. Funds and required allowance must remain available; use the provider’s order history to track or cancel the parent schedule.</div>
-    <a className="tool-secondary-button" href="https://docs.cow.fi/cow-protocol/tutorials/cow-swap/twap" target="_blank" rel="noopener noreferrer">TWAP documentation <ArrowRight size={16}/></a>
+    <p className="tool-section-copy">Choose a pair, an amount and a schedule in the CoW form. Check the minimum received and the minimum size of each part before you authorize it.</p>
+    <div className="tool-alert"><ShieldCheck size={18} aria-hidden="true"/> Parts can expire unfilled. Keep funds and allowance available during the schedule.</div>
+    <a className="tool-secondary-button" href="https://docs.cow.fi/cow-protocol/tutorials/cow-swap/twap" target="_blank" rel="noopener noreferrer">TWAP guide <ExternalLink size={15}/></a>
    </aside>
   </div>
   <section className="tool-panel order-history"><div className="positions-heading"><div><h2>Order events</h2><p>Events delivered by the embedded provider in this session, not a complete schedule history.</p></div><a className="tool-secondary-button" href={twapProviderLink(chainId)} target="_blank" rel="noopener noreferrer">Manage schedules <ExternalLink size={15}/></a></div>{!orders.length?<p className="positions-empty">No provider order events received yet. Earlier and externally submitted schedules are available in CoW Swap.</p>:<ol>{orders.map(order=><li key={order.chain+':'+order.id}><strong>{order.status==='posted'?'Posted':order.status==='fulfilled'?'Filled':order.status==='cancelled'?'Cancelled':'Expired'}</strong><span>Chain {order.chain}</span><code>{order.id.slice(0,12)}…{order.id.slice(-6)}</code></li>)}</ol>}</section>
  </>
 }
 
-export function OrdersPage(){
- const wallet=useEvmWallet();
- const [mode,setMode]=useState<'limit'|'advanced'>('limit');
- return <ToolShell active="orders" title="Orders" subtitle="Limit and time-weighted orders through CoW Protocol." account={wallet.account} onConnect={wallet.connect} wide hideContext>
-  <div className="orders-top"><div className="order-mode" role="group" aria-label="Order type"><button className={mode==='limit'?'active':''} aria-pressed={mode==='limit'} onClick={()=>setMode('limit')}><ListFilter size={16}/>Limit</button><button className={mode==='advanced'?'active':''} aria-pressed={mode==='advanced'} onClick={()=>setMode('advanced')}><Clock3 size={16}/>TWAP</button></div></div>
-  {mode==='limit'?<NativeOrderPanel wallet={wallet}/>:<TwapWorkspace wallet={wallet}/>}
- </ToolShell>
+export function OrdersPage() {
+  const wallet = useEvmWallet();
+  const [mode, setMode] = useState<'limit' | 'advanced'>('limit');
+  const [limitBusy, setLimitBusy] = useState(false);
+  return <ToolShell active="orders" title="Orders" subtitle="Set a limit price or schedule a trade through CoW Protocol." account={wallet.account} onConnect={wallet.connect} wide hideContext>
+    <div className="orders-top">
+      <div className="order-mode" role="group" aria-label="Order type">
+        <button type="button" className={mode === 'limit' ? 'active' : ''} aria-pressed={mode === 'limit'} onClick={() => setMode('limit')}><ListFilter size={16}/>Limit</button>
+        <button type="button" className={mode === 'advanced' ? 'active' : ''} aria-pressed={mode === 'advanced'} disabled={limitBusy} onClick={() => setMode('advanced')}><Clock3 size={16}/>TWAP</button>
+      </div>
+      <p>{mode === 'limit' ? 'Trade at your limit price or better.' : 'Split a trade across multiple execution windows.'}</p>
+    </div>
+    <div hidden={mode !== 'limit'}>
+      <NativeOrderPanel wallet={wallet} active={mode === 'limit'} onBusyChange={setLimitBusy}/>
+    </div>
+    {mode === 'advanced' && <TwapWorkspace wallet={wallet}/>}
+  </ToolShell>;
 }
