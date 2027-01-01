@@ -25,10 +25,11 @@ export function DocsShell({ items, children }: { items: DocsIndexItem[]; childre
   const searchDialog = useRef<HTMLDialogElement>(null);
   const menuTrigger=useRef<HTMLButtonElement>(null);
   const sidebar=useRef<HTMLElement>(null);
-  useEffect(()=>{if(!menuOpen)return;const container=sidebar.current;const trigger=menuTrigger.current;if(!container)return;const links=[...container.querySelectorAll<HTMLElement>('a,button')];links[0]?.focus();const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.preventDefault();setMenuOpen(false);}else if(event.key==='Tab'&&links.length){const first=links[0],last=links.at(-1)!;if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}};const desktop=matchMedia('(min-width:801px)');const resize=()=>{if(desktop.matches)setMenuOpen(false);};document.addEventListener('keydown',onKey);desktop.addEventListener('change',resize);return()=>{document.removeEventListener('keydown',onKey);desktop.removeEventListener('change',resize);trigger?.focus();};},[menuOpen]);
+  useEffect(()=>{if(!menuOpen)return;const container=sidebar.current;const trigger=menuTrigger.current;if(!container)return;const links=[...container.querySelectorAll<HTMLElement>('a,button')];links[0]?.focus();const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!searchDialog.current?.open){event.preventDefault();setMenuOpen(false);}else if(event.key==='Tab'&&links.length){const first=links[0],last=links.at(-1)!;if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}};const desktop=matchMedia('(min-width:801px)');const resize=()=>{if(desktop.matches)setMenuOpen(false);};document.addEventListener('keydown',onKey);desktop.addEventListener('change',resize);return()=>{document.removeEventListener('keydown',onKey);desktop.removeEventListener('change',resize);if(!searchDialog.current?.open)trigger?.focus();};},[menuOpen]);
   const searchInput = useRef<HTMLInputElement>(null);
 
   const openSearch = useCallback(() => {
+    setMenuOpen(false);
     setQuery('');
     if (!searchDialog.current?.open) searchDialog.current?.showModal();
     searchInput.current?.focus();
@@ -70,19 +71,22 @@ export function DocsShell({ items, children }: { items: DocsIndexItem[]; childre
       <a className="docs-github" href="https://github.com/yasintmx7/Arreyx" target="_blank" rel="noopener noreferrer"><GitBranch size={17} /><span>GitHub</span></a>
     </div></div>
 
-    <div className="docs-mobile-bar"><button ref={menuTrigger} onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="docs-navigation">{menuOpen ? <X size={18} /> : <Menu size={18} />}<span>{page.title}</span><ChevronRight size={14} /></button><button onClick={openSearch} aria-label="Search documentation"><Search size={18} /></button></div>
+    <div className="docs-mobile-bar"><button type="button" ref={menuTrigger} onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="docs-navigation">{menuOpen ? <X size={18} /> : <Menu size={18} />}<span>{page.title}</span><ChevronRight size={14} /></button><button onClick={openSearch} aria-label="Search documentation"><Search size={18} /></button></div>
     {menuOpen && <button className="docs-menu-backdrop" onClick={() => setMenuOpen(false)} aria-label="Close documentation menu" />}
 
     <div className="docs-layout">
       <aside ref={sidebar} role={menuOpen?'dialog':undefined} aria-modal={menuOpen?true:undefined} aria-label="Documentation navigation" className={`docs-sidebar${menuOpen ? ' is-open' : ''}`}>
+        {menuOpen && <div className="docs-drawer-heading"><strong>Documentation</strong><button type="button" onClick={() => setMenuOpen(false)} aria-label="Close documentation navigation"><X size={18}/></button></div>}
         <nav id="docs-navigation" aria-label="Documentation navigation">{groups.map(group => <div className="docs-nav-group" key={group.title}>
           <h2><group.icon size={15} />{group.title}</h2>
           {items.filter(item => item.group === group.title).map(item => <Link key={item.href} href={item.href} className={page.href === item.href ? 'active' : ''} aria-current={page.href === item.href ? 'page' : undefined} onClick={() => setMenuOpen(false)}>{item.title}</Link>)}
         </div>)}</nav>
-        <Link className="docs-back-to-app" href="/swap"><ArrowLeft size={14} /> Back to app</Link>
+        <Link className="docs-back-to-app" href="/swap" onClick={() => setMenuOpen(false)}><ArrowLeft size={14} /> Back to app</Link>
       </aside>
-      <main id="docs-content" className="docs-content" tabIndex={-1}>{children}<div className="docs-footer"><span>ArreyX documentation</span><a href="https://github.com/yasintmx7/Arreyx/issues" target="_blank" rel="noopener noreferrer">Suggest an improvement <ArrowUpRight size={13} /></a></div></main>
-      <aside className="docs-toc" aria-label="On this page"><h2><List size={14} />On this page</h2><nav>{page.sections.map(section => <a key={section.id} className={activeHeading === section.id ? 'active' : ''} href={`#${section.id}`}>{section.title}</a>)}</nav></aside>
+      <main id="docs-content" className="docs-content" tabIndex={-1}>
+        {page.sections.length > 1 && <details className="docs-mobile-toc"><summary>On this page</summary><nav aria-label="Jump to section">{page.sections.map(section => <a key={section.id} href={`#${section.id}`}>{section.title}</a>)}</nav></details>}
+        {children}<div className="docs-footer"><span>ArreyX documentation</span><a href="https://github.com/yasintmx7/Arreyx/issues" target="_blank" rel="noopener noreferrer">Suggest an improvement <ArrowUpRight size={13} /></a></div></main>
+      <aside className="docs-toc" aria-label="On this page"><h2><List size={14} />On this page</h2><nav>{page.sections.map(section => <a key={section.id} className={activeHeading === section.id ? 'active' : ''} aria-current={activeHeading === section.id ? 'location' : undefined} href={`#${section.id}`}>{section.title}</a>)}</nav></aside>
     </div>
 
     <dialog className="docs-search-dialog" ref={searchDialog} aria-label="Search documentation">
