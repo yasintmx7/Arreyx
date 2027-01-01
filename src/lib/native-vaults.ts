@@ -15,7 +15,7 @@ export const nativeVaults:readonly VaultDefinition[]=[
 export const vaultAbi=parseAbi(['function asset() view returns (address)','function totalAssets() view returns (uint256)','function totalSupply() view returns (uint256)','function decimals() view returns (uint8)','function balanceOf(address) view returns (uint256)','function convertToAssets(uint256) view returns (uint256)','function maxDeposit(address) view returns (uint256)','function maxWithdraw(address) view returns (uint256)','function maxRedeem(address) view returns (uint256)','function previewDeposit(uint256) view returns (uint256)','function previewWithdraw(uint256) view returns (uint256)','function previewRedeem(uint256) view returns (uint256)','function deposit(uint256,address) returns (uint256)','function withdraw(uint256,address,address) returns (uint256)','function redeem(uint256,address,address) returns (uint256)','function ssr() view returns (uint256)','function vsr() view returns (uint256)']);
 export type VaultSnapshot={assetDecimals:number;shareDecimals:number;totalAssets:bigint;oneShare:bigint;apy:number|null;wallet: {assetBalance:bigint;shares:bigint;position:bigint;maxDeposit:bigint;maxWithdraw:bigint;maxRedeem:bigint;allowance:bigint}|null};
 export type VaultAction='deposit'|'withdraw'|'redeem';
-export type VaultReview={action:VaultAction;amount:bigint;output:bigint;owner:Address;chainId:VaultDefinition['chainId'];vault:Address;assetDecimals:number;shareDecimals:number};
+export type VaultReview={sharesBefore?:bigint;sharesAfter?:bigint;action:VaultAction;amount:bigint;output:bigint;owner:Address;chainId:VaultDefinition['chainId'];vault:Address;assetDecimals:number;shareDecimals:number};
 export function nativeVault(address: string, chainId?:number):VaultDefinition {const vault=nativeVaults.find(v=>v.address.toLowerCase()===address.toLowerCase()&&(chainId===undefined||v.chainId===chainId));if(!vault)throw Error('This contract is not in the verified direct vault registry.');return vault}
 export function annualizedRate(rate:bigint):number|null {
   // Rate is a per-second RAY multiplier (1e27). Avoid cancellation close to 1.
@@ -60,7 +60,9 @@ export async function reviewVault(client:ProtocolClient, definition:VaultDefinit
   const output=await client.readContract({address:vault.address,abi:vaultAbi,functionName:action==='deposit'?'previewDeposit':action==='withdraw'?'previewWithdraw':'previewRedeem',args:[amount]});
   if(output<=0n)throw Error('Vault preview returned zero. Choose another amount.');
   if(action==='withdraw'&&output>snapshot.wallet!.shares)throw Error('Insufficient shares for this withdrawal.');
-  return {action,amount,output,owner,chainId:vault.chainId,vault:vault.address,assetDecimals:snapshot.assetDecimals,shareDecimals:snapshot.shareDecimals};
+  const sharesBefore = snapshot.wallet!.shares;
+  const sharesAfter = action === 'deposit' ? sharesBefore + output : sharesBefore - (action === 'withdraw' ? output : amount);
+  return {action,amount,output,sharesBefore,sharesAfter,owner,chainId:vault.chainId,vault:vault.address,assetDecimals:snapshot.assetDecimals,shareDecimals:snapshot.shareDecimals};
 }
 export async function executeVault(ctx:ExecutionContext, review:VaultReview) {
   const vault=nativeVault(review.vault,review.chainId);

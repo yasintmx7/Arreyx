@@ -121,7 +121,7 @@ export async function readPoolPosition(client:ProtocolClient,pool:VerifiedPool,o
 export type PoolAction='deposit'|'increase'|'remove'|'collect'|'stake'|'unstake'|'claim';
 export type PoolInput={action:PoolAction;amounts:string[];lpAmount?:string;percent?:number;tokenId?:bigint;range:'full'|'custom';lower:string;upper:string;slippage:string};
 type Allowance={token:Address;spender:Address;amount:bigint;symbol:string};
-export type PoolReview={identity:PoolIdentity;protocol:PoolProtocol;owner:Address;input:PoolInput;title:string;tx:{to:Address;data:Hex};allowances:Allowance[];nftApproval?:{manager:Address;spender:Address;id:bigint};expected:bigint[];minimum:bigint[];labels:string[];range?:{lower:string;upper:string};deadline:number;createdAt:number;guard:string;note:string};
+export type PoolReview={remaining?:{before:bigint;after:bigint;decimals:number;unit:string};identity:PoolIdentity;protocol:PoolProtocol;owner:Address;input:PoolInput;title:string;tx:{to:Address;data:Hex};allowances:Allowance[];nftApproval?:{manager:Address;spender:Address;id:bigint};expected:bigint[];minimum:bigint[];labels:string[];range?:{lower:string;upper:string};deadline:number;createdAt:number;guard:string;note:string};
 function assertAmount(value:bigint){if(value<=0n)throw Error('Enter a positive amount.');return value}
 function amountPercent(total:bigint,percent?:number){if(!percent||!Number.isInteger(percent)||percent<1||percent>100)throw Error('Select a valid removal percentage.');return assertAmount(total*BigInt(percent)/100n)}
 function sdkTokens(pool:VerifiedPool){return pool.tokens.map(t=>new Token(pool.chainId,t.address,t.decimals,t.symbol))}
@@ -156,11 +156,15 @@ export async function preparePoolReview(client:ProtocolClient,identity:PoolIdent
     }
     desired.forEach((amount,i)=>approve(pool.tokens[i].address,pool.manager,amount,pool.tokens[i].symbol));
   }else if(action==='remove'){
-    if(pool.lpToken){const lp=amountPercent(position.lp,input.percent);let amounts:readonly bigint[];
+    if(pool.lpToken){const lp=amountPercent(position.lp,input.percent);
+      terms.remaining={before:position.lp,after:position.lp-lp,decimals:position.lpDecimals,unit:'LP shares'};
+      let amounts:readonly bigint[];
       if(pool.kind==='classic'){amounts=await read<readonly [bigint,bigint]>(client,pool.manager,classicRouter,'quoteRemoveLiquidity',[pool.tokens[0].address,pool.tokens[1].address,pool.stable,pool.deployment!.factory,lp]);const mins=amounts.map(a=>withSlippage(a,bps));show(amounts,mins);set('Remove liquidity',pool.manager,classicRouter,'removeLiquidity',[pool.tokens[0].address,pool.tokens[1].address,pool.stable,lp,...mins,owner,BigInt(deadline)]);approve(pool.lpToken,pool.manager,lp,'LP')}
       else{if(pool.liquidity<=0n)throw Error('Curve LP supply is zero.');amounts=pool.reserves.map(a=>a*lp/pool.liquidity);const mins=amounts.map(a=>withSlippage(a,bps));show(amounts,mins);set('Remove Curve liquidity',pool.address,curveAbi,'remove_liquidity',[lp,mins]);/* 3pool burns shares directly; no approval required */}
     }else{if(!selected||selected.staked)throw Error('Unstake and select an owned position first.');
-      const liquidity=amountPercent(selected.liquidity,input.percent),amounts=clAmounts(pool.sqrt!,selected.lower,selected.upper,liquidity),mins=amounts.map(a=>withSlippage(a,bps));show(amounts,mins);
+      const liquidity=amountPercent(selected.liquidity,input.percent);
+      terms.remaining={before:selected.liquidity,after:selected.liquidity-liquidity,decimals:0,unit:'liquidity units'};
+      const amounts=clAmounts(pool.sqrt!,selected.lower,selected.upper,liquidity),mins=amounts.map(a=>withSlippage(a,bps));show(amounts,mins);
       const remove=enc(nft,'decreaseLiquidity',[{tokenId:selected.id,liquidity,amount0Min:mins[0],amount1Min:mins[1],deadline:BigInt(deadline)}]);const collect=enc(nft,'collect',[{tokenId:selected.id,recipient:owner,amount0Max:MAX128,amount1Max:MAX128}]);set('Remove and collect position liquidity',pool.manager,nft,'multicall',[[remove,collect]]);
     }
     if(!terms.expected.some(x=>x>0n))throw Error('Withdrawal amount is too small.');

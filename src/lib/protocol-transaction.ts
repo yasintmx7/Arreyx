@@ -1,9 +1,10 @@
 import { encodeFunctionData, erc20Abi, getAddress, isAddress, isHex, type Address, type Hex, type PublicClient } from 'viem';
 import type { Eip1193Provider } from '../hooks/use-evm-wallet';
 import { confirmTransaction, failTransaction, saveTransaction } from './transaction-log';
+import { saveToolFlow } from './tool-flow-log';
 
 export type ProtocolClient=Pick<PublicClient,"getChainId"|"readContract"|"call"|"waitForTransactionReceipt"|"getBytecode">;
-export type ExecutionContext = { client: ProtocolClient; provider: Eip1193Provider; owner: Address; chainId: number; network: string; explorer: string; progress: (message: string) => void };
+export type ExecutionContext = { client: ProtocolClient; provider: Eip1193Provider; owner: Address; chainId: number; network: string; explorer: string; flowId?: string; progress: (message: string) => void };
 export async function assertExecutionContext(ctx: ExecutionContext) {
   const [accounts,chain,rpc] = await Promise.all([
     ctx.provider.request<string[]>({method:'eth_accounts'}), ctx.provider.request<string>({method:'eth_chainId'}), ctx.client.getChainId(),
@@ -14,6 +15,26 @@ export async function assertExecutionContext(ctx: ExecutionContext) {
 export class PendingTransactionError extends Error {
   constructor(public readonly hash: Hex) { super('Transaction submitted; confirmation is not yet available. Check Activity or the explorer before trying again.'); }
 }
+export async function trackToolFlow<T>(
+  ctx: ExecutionContext,
+  title: string,
+  run: (tracked: ExecutionContext) => Promise<T>,
+  orderResult?: (result: T) => { uid: string; confirmed: boolean },
+): Promise<T> {
+  const id = globalThis.crypto.randomUUID();
+  const entry = { id, title, network: ctx.network, createdAt: Date.now() };
+  saveToolFlow({ ...entry, status: 'started' });
+  try {
+    const result = await run({ ...ctx, flowId: id });
+    const order = orderResult?.(result);
+    saveToolFlow({ ...entry, status: order ? order.confirmed ? 'posted' : 'unverified' : 'confirmed', orderUid: order?.uid });
+    return result;
+  } catch (error) {
+    saveToolFlow({ ...entry, status: error instanceof PendingTransactionError ? 'pending' : 'stopped' });
+    throw error;
+  }
+}
+
 export async function sendConfirmed(ctx: ExecutionContext, request: {to: Address; data: Hex; value?: bigint}, title: string): Promise<Hex> {
   await assertExecutionContext(ctx);
   // Simulate from the exact sender against current chain state before asking for a signature.
@@ -23,7 +44,7 @@ export async function sendConfirmed(ctx: ExecutionContext, request: {to: Address
   const hash=await ctx.provider.request<Hex>({method:'eth_sendTransaction',params:[{from:ctx.owner,to:request.to,data:request.data,value:`0x${(request.value??0n).toString(16)}`}]});
   if(typeof hash!=='string'||!isHex(hash)||hash.length!==66) throw Error('Wallet returned an invalid transaction identifier. Check your wallet activity before retrying.');
   // Storage failures cannot change the outcome of an already-broadcast transaction.
-  try { saveTransaction({hash,title,network:ctx.network,explorer:ctx.explorer,createdAt:Date.now(),status:'pending'}); } catch { /* optional local journal */ }
+  try { saveTransaction({hash,title,flowId:ctx.flowId,network:ctx.network,explorer:ctx.explorer,createdAt:Date.now(),status:'pending'}); } catch { /* optional local journal */ }
   ctx.progress('Transaction submitted. Waiting for confirmation…');
   let receipt;
   try { receipt=await ctx.client.waitForTransactionReceipt({hash,timeout:120_000}); }

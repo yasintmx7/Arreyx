@@ -79,13 +79,48 @@ async function response(handler, url, method = 'GET', body) { let raw = ''; cons
     await test('Reverted liquidity approval stops execution without confirming',async()=>{const fixture=makeContext({receipt:'reverted'});await assert.rejects(protocol.sendConfirmed(fixture.ctx,{to:b,data:'0x'},'Test'),/reverted/);assert.equal(fixture.broadcasts.length,1);assert.equal(fromRepo(path.join(repo,'src/lib/transaction-log.ts')).getTransactions()[0].status,'failed');});
     await test('Simulation failure and wrong wallet/network prevent any signature',async()=>{const fixture=makeContext({simulationError:true});await assert.rejects(protocol.sendConfirmed(fixture.ctx,{to:b,data:'0x'},'Test'),/Simulation reverted/);assert.equal(fixture.broadcasts.length,0);const wrong=makeContext();wrong.ctx.chainId=8453;await assert.rejects(protocol.sendConfirmed(wrong.ctx,{to:b,data:'0x'},'Test'),/network changed/);assert.equal(wrong.broadcasts.length,0);const changed=makeContext();changed.ctx.owner=b;await assert.rejects(protocol.sendConfirmed(changed.ctx,{to:b,data:'0x'},'Test'),/account changed/);assert.equal(changed.broadcasts.length,0);});
     await test('Receipt timeout leaves a pending transaction hash rather than confirming',async()=>{const fixture=makeContext({receipt:'timeout'});await assert.rejects(protocol.sendConfirmed(fixture.ctx,{to:b,data:'0x'},'Test'),e=>e instanceof protocol.PendingTransactionError&&e.hash===hash);assert.equal(fromRepo(path.join(repo,'src/lib/transaction-log.ts')).getTransactions()[0].status,'pending');assert.equal(fixture.broadcasts.length,1);});
-    await test('Reverted revocation retains the allowance and shows an error', async () => { let allowance = { symbol: 'TEST', raw: 100n, formatted: '100', decimals: 18 }, error = null; const confirmed = []; const revoke = evaluate(declaration('src/components/safety-page.tsx', 'revoke'), 'revoke', { wallet: { account: a, chainId: 1, provider: { request: async () => hash } }, allowance, allowanceMatches: true, spender: b, token: a, networkId: 1, network: { name: 'Ethereum', explorer: 'https://example.test', chain: {} }, window: { confirm: () => true }, createPublicClient: () => ({ waitForTransactionReceipt: async () => ({ status: 'reverted' }) }), http: () => ({}), rpcUrlFor: () => undefined, getAddress: viem.getAddress, encodeFunctionData: viem.encodeFunctionData, erc20Abi: viem.erc20Abi, setBusy() { }, setError: v => error = v, setAllowance: v => allowance = v, failTransaction() { }, saveTransaction() { }, confirmTransaction: v => confirmed.push(v), Date }); await revoke(); assert.match(error, /reverted/); assert.equal(allowance.raw, 100n); assert.equal(confirmed.length, 0); });
+    await test('Reviewed revocation retains the allowance on revert and rejects changed allowance', async () => {
+      let allowance = { owner: a, token: a, spender: b, chain: 1, symbol: 'TEST', raw: 100n, formatted: '100', decimals: 18 };
+      let error = null;
+      const fixture = makeContext({ receipt: 'reverted', allowance: 100n });
+      const journal = fromRepo(path.join(repo,'src/lib/tool-flow-log.ts'));
+      const revoke = evaluate(declaration('src/components/safety-page.tsx', 'revoke'), 'revoke', {
+        wallet: { account: a, chainId: 1, provider: fixture.ctx.provider }, reviewedAllowance: allowance, allowance, allowanceMatches: true,
+        revocationLock: {current:false}, networkId: 1, network: { name: 'Ethereum', explorer: 'https://example.test', chain: {} },
+        createPublicClient: () => fixture.ctx.client, http: () => ({}), rpcUrlFor: () => undefined,
+        getAddress: viem.getAddress, encodeFunctionData: viem.encodeFunctionData, erc20Abi: viem.erc20Abi,
+        trackToolFlow:protocol.trackToolFlow, sendConfirmed:protocol.sendConfirmed, executionError:protocol.executionError,
+        Error, setBusy() {}, setReviewedAllowance() {}, setApprovalStatus() {}, setError: v => error = v, setAllowance: v => allowance = v,
+      });
+      await revoke();
+      assert.match(error, /reverted/);
+      assert.equal(allowance.raw, 100n);
+      assert.equal(journal.getToolFlows()[0].status, 'stopped');
+      assert.equal(viem.decodeFunctionData({abi:viem.erc20Abi,data:fixture.broadcasts[0].data}).args[1],0n);
+      fixture.ctx.client.readContract = async () => 101n;
+      await revoke();
+      assert.match(error, /Allowance changed/);
+      assert.equal(fixture.broadcasts.length,1);
+    });
+    await test('A completed approval stays visible when the next step stops', async () => {
+      const fixture=makeContext();
+      const receipts=fromRepo(path.join(repo,'src/lib/transaction-log.ts'));
+      const journal=fromRepo(path.join(repo,'src/lib/tool-flow-log.ts'));
+      await assert.rejects(protocol.trackToolFlow(fixture.ctx,'Test multi-step action',async context=>{
+        await protocol.ensureExactAllowance(context,a,b,200n,'TEST');
+        throw Error('Wallet rejected the next step');
+      }),/Wallet rejected/);
+      const flow=journal.getToolFlows()[0], receipt=receipts.getTransactions()[0];
+      assert.equal(flow.status,'stopped');
+      assert.equal(receipt.flowId,flow.id);
+      assert.equal(receipt.status,'confirmed');
+    });
     await test('Liquidity approvals use exact parsed units, including six-decimal tokens',async()=>{const fixture=makeContext({allowance:1n});const amount=viem.parseUnits('1.234567',6);await protocol.ensureExactAllowance(fixture.ctx,a,b,amount,'TEST');assert.equal(fixture.broadcasts.length,2);assert.equal(viem.decodeFunctionData({abi:viem.erc20Abi,data:fixture.broadcasts[0].data}).args[1],0n);assert.equal(viem.decodeFunctionData({abi:viem.erc20Abi,data:fixture.broadcasts[1].data}).args[1],1234567n);const failure=makeContext({receipt:'reverted',allowance:1n});await assert.rejects(protocol.ensureExactAllowance(failure.ctx,a,b,amount,'TEST'),/reverted/);assert.equal(failure.broadcasts.length,1);});
     await test('Verified vault deposit, withdraw and redeem use exact ERC-4626 calldata and current limits',async()=>{
       const vault=vaultLib.nativeVaults[1];let max=5000000n;
       const fixture=makeContext({reads:async({address,functionName,args})=>{if(functionName==='asset')return vault.asset;if(functionName==='decimals')return 6;if(functionName==='totalAssets')return 1000000000n;if(functionName==='vsr')return 1000000001182641576793209935n;if(functionName==='convertToAssets')return args[0]*2n;if(functionName==='maxDeposit'||functionName==='maxWithdraw'||functionName==='maxRedeem')return max;if(functionName==='balanceOf'&&address===vault.address)return 5000000n;if(functionName==='previewDeposit')return args[0]/2n;if(functionName==='previewWithdraw')return args[0]/2n;if(functionName==='previewRedeem')return args[0]*2n;}});
       const snapshot=await vaultLib.readVault(fixture.ctx.client,vault,a);assert.ok(snapshot.apy>3&&snapshot.apy<5);assert.equal(vaultLib.vaultLimit(snapshot,'withdraw'),5000000n);
-      for(const [action,method] of [['deposit','deposit'],['withdraw','withdraw'],['redeem','redeem']]){const review=await vaultLib.reviewVault(fixture.ctx.client,vault,a,action,'1');await vaultLib.executeVault(fixture.ctx,review);const last=fixture.broadcasts.at(-1);assert.equal(last.to,vault.address);const decoded=viem.decodeFunctionData({abi:vaultLib.vaultAbi,data:last.data});assert.equal(decoded.functionName,method);assert.equal(decoded.args[0],1000000n);assert.equal(decoded.args[1],a);}
+      for(const [action,method] of [['deposit','deposit'],['withdraw','withdraw'],['redeem','redeem']]){const review=await vaultLib.reviewVault(fixture.ctx.client,vault,a,action,'1');assert.equal(review.sharesBefore,5000000n);assert.equal(review.sharesAfter,action==='deposit'?5500000n:action==='withdraw'?4500000n:4000000n);await vaultLib.executeVault(fixture.ctx,review);const last=fixture.broadcasts.at(-1);assert.equal(last.to,vault.address);const decoded=viem.decodeFunctionData({abi:vaultLib.vaultAbi,data:last.data});assert.equal(decoded.functionName,method);assert.equal(decoded.args[0],1000000n);assert.equal(decoded.args[1],a);}
       await assert.rejects(vaultLib.reviewVault(fixture.ctx.client,vault,a,'withdraw','6'),/exceeds/);const review=await vaultLib.reviewVault(fixture.ctx.client,vault,a,'withdraw','1');max=0n;const before=fixture.broadcasts.length;await assert.rejects(vaultLib.executeVault(fixture.ctx,review),/capacity/);assert.equal(fixture.broadcasts.length,before);
       assert.throws(()=>vaultLib.nativeVault(b),/not in the verified/);
     });
@@ -101,7 +136,7 @@ async function response(handler, url, method = 'GET', body) { let raw = ''; cons
       const review=await vaultLib.reviewVault(fixture.ctx.client,v,a,'deposit','1');assert.equal(review.chainId,8453);assert.equal(review.output,1000000000000000000n);
       await assert.rejects(vaultLib.executeVault(fixture.ctx,review),/wallet or network changed/i);assert.equal(fixture.broadcasts.length,0);
       fixture.ctx.chainId=8453;const request=fixture.ctx.provider.request;fixture.ctx.provider.request=async input=>input.method==='eth_chainId'?'0x2105':request(input);
-      await vaultLib.executeVault(fixture.ctx,review);const last=fixture.broadcasts.at(-1);assert.equal(last.to,v.address);assert.equal(viem.decodeFunctionData({abi:vaultLib.vaultAbi,data:last.data}).functionName,'deposit');
+      assert.equal(review.sharesBefore,5000000000000000000n);assert.equal(review.sharesAfter,6000000000000000000n);await vaultLib.executeVault(fixture.ctx,review);const last=fixture.broadcasts.at(-1);assert.equal(last.to,v.address);assert.equal(viem.decodeFunctionData({abi:vaultLib.vaultAbi,data:last.data}).functionName,'deposit');
     });
     await test('Five verified Uniswap V3 network routes use their respective manager and factory',()=>{
       const config=fromRepo(path.join(repo,'src/lib/liquidity-deployments.ts'));

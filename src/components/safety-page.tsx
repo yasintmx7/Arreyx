@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { AlertTriangle, Ban, ExternalLink, Search, ShieldCheck } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, Ban, ExternalLink, Search, ShieldCheck, X } from 'lucide-react';
 import { NONFUNGIBLE_POSITION_MANAGER_ADDRESSES } from '@uniswap/sdk-core';
 import { arbitrum, base, bsc, mainnet, polygon } from 'viem/chains';
 import { createPublicClient, encodeFunctionData, erc20Abi, formatUnits, getAddress, http, isAddress } from 'viem';
@@ -9,7 +9,8 @@ import { ToolShell } from './tool-shell';
 import {useChainCatalog} from '@/hooks/use-chain-catalog';
 import { useEvmWallet } from '@/hooks/use-evm-wallet';
 import { rpcUrlFor } from '@/lib/network-config';
-import { confirmTransaction, failTransaction, saveTransaction } from '@/lib/transaction-log';
+import { executionError, sendConfirmed, trackToolFlow } from '@/lib/protocol-transaction';
+import { CopyToolValue, ToolHelp } from './tool-controls';
 
 const safetyNetworks = {
   1: { name: 'Ethereum', chain: mainnet, explorer: 'https://etherscan.io' },
@@ -44,6 +45,18 @@ function numericField(value: unknown) {
   if (typeof value !== 'number' && (typeof value !== 'string' || value.trim() === '')) return null;
   const number = Number(value);
   return Number.isFinite(number) && number >= 0 ? number : null;
+}
+
+function scanFindings(result: SecurityResult) {
+  const flags = securityFields.filter(([key]) => key === 'is_open_source' ? result[key] === '0' : key !== 'is_proxy' && result[key] === '1');
+  const unknown: string[] = securityFields.filter(([key]) => flag(result[key]) === 'Unknown').map(([, label]) => label);
+  const flagged: string[] = flags.map(([key, label]) => key === 'is_open_source' ? 'Source code unavailable' : label);
+  for (const [key,label] of [['buy_tax','Buy tax'],['sell_tax','Sell tax']] as const) {
+    const tax = numericField(result[key]);
+    if (tax === null) unknown.push(label);
+    else if (tax >= 0.05) flagged.push(label + ' ' + taxValue(result[key]));
+  }
+  return { flagged, unknown };
 }
 
 function riskSummary(result: SecurityResult) {
@@ -81,6 +94,11 @@ export function SafetyPage() {
   const spenderAddress = spender.trim();
   const manager = NONFUNGIBLE_POSITION_MANAGER_ADDRESSES[networkId];
   const lifiSpender = catalog.chains.find(chain => chain.id === networkId)?.diamondAddress;
+  const revokeDialog = useRef<HTMLDialogElement>(null);
+  const revocationLock = useRef(false);
+  const [reviewedAllowance, setReviewedAllowance] = useState<Allowance|null>(null);
+  const [approvalStatus, setApprovalStatus] = useState('');
+  const findings = security ? scanFindings(security) : null;
   const risk = security ? riskSummary(security) : null;
   const allowanceMatches=!!allowance&&allowance.owner.toLowerCase()===wallet.account?.toLowerCase()&&allowance.chain===networkId&&allowance.token.toLowerCase()===tokenAddress.toLowerCase()&&allowance.spender.toLowerCase()===spenderAddress.toLowerCase();
 
@@ -98,8 +116,14 @@ export function SafetyPage() {
     return () => cancelAnimationFrame(frame);
   }, []);
 
+  useEffect(() => {
+    const dialog = revokeDialog.current;
+    if (reviewedAllowance && dialog && !dialog.open) dialog.showModal();
+    if (!reviewedAllowance && dialog?.open) dialog.close();
+  }, [reviewedAllowance]);
+
   function changeNetwork(next: NetworkId) {
-    setNetworkId(next); setSecurity(null); setAllowance(null); setScanError(null); setError(null);
+    setNetworkId(next); setSecurity(null); setAllowance(null); setScanError(null); setError(null); setApprovalStatus('');
     setSpender(NONFUNGIBLE_POSITION_MANAGER_ADDRESSES[next] ?? '');
   }
 
@@ -132,6 +156,7 @@ export function SafetyPage() {
   async function inspectAllowance() {
     if (busy) return;
     setError(null);
+    setApprovalStatus('');
     setAllowance(null);
     if (!isAddress(tokenAddress) || !isAddress(spenderAddress)) {
       setError('Enter valid token and spender contract addresses.');
@@ -154,26 +179,43 @@ export function SafetyPage() {
   }
 
   async function revoke() {
+    const reviewed = reviewedAllowance;
+    if (revocationLock.current || !reviewed || reviewed !== allowance || !allowanceMatches || !wallet.provider || !wallet.account) return;
+    const owner = getAddress(wallet.account.toLowerCase());
+    const address = getAddress(reviewed.token);
+    const spender = getAddress(reviewed.spender);
+    const title = 'Revoke '+reviewed.symbol+' allowance';
+    revocationLock.current = true;
+    setBusy('revoke');
+    setReviewedAllowance(null);
+    setError(null);
+    setApprovalStatus('Checking the reviewed allowance…');
     try {
-      if (!wallet.account || !wallet.provider || !allowance || !allowanceMatches) throw new Error('Inspect a connected-wallet allowance first.');
-      if (!window.confirm(`Revoke the full ${allowance.symbol} allowance for ${spender}? Your wallet will request an on-chain transaction.`)) return;
       if (wallet.chainId !== networkId) await wallet.switchChain(networkId);
-      setBusy('revoke'); setError(null);
-      const client = createPublicClient({ chain: network.chain, transport: http(rpcUrlFor(networkId)) });
-      const hash = await wallet.provider.request<`0x${string}`>({ method: 'eth_sendTransaction', params: [{ from: wallet.account, to: getAddress(token), data: encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [getAddress(spender), 0n] }), value: '0x0' }] });
-      saveTransaction({ hash, title: `Revoke ${allowance.symbol} allowance`, network: network.name, explorer: `${network.explorer}/tx/`, createdAt: Date.now(), status: 'pending' });
-      const receipt=await client.waitForTransactionReceipt({hash});
-      if(receipt.status!=='success'){failTransaction(hash);throw Error('The revocation reverted. The allowance was not confirmed as revoked.');}
-      confirmTransaction(hash);
-      setAllowance({ ...allowance, raw: 0n, formatted: '0' });
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Approval revocation failed.'); }
-    finally { setBusy(null); }
+      const client = createPublicClient({ chain: network.chain, transport: http(rpcUrlFor(networkId), { timeout: 12000, retryCount: 0 }) });
+      const current = await client.readContract({ address, abi: erc20Abi, functionName: 'allowance', args: [owner,spender] });
+      if (current !== reviewed.raw) throw new Error('Allowance changed. Inspect it again before revoking.');
+      await trackToolFlow({client,provider:wallet.provider,owner,chainId:networkId,network:network.name,explorer:`${network.explorer}/tx/`,progress:setApprovalStatus},title,async ctx=>{
+        await sendConfirmed(ctx,{to:address,data:encodeFunctionData({abi:erc20Abi,functionName:'approve',args:[spender,0n]})},title);
+        const remaining = await client.readContract({ address, abi: erc20Abi, functionName: 'allowance', args: [owner,spender] });
+        if (remaining !== 0n) throw new Error('Receipt confirmed, but the allowance is still active. Inspect the current allowance.');
+      });
+      setAllowance({ ...reviewed, raw: 0n, formatted: '0' });
+      setApprovalStatus('Revocation confirmed.');
+    } catch (reason) {
+      setApprovalStatus('');
+      setError(executionError(reason).message);
+    } finally {
+      setBusy(null);
+      revocationLock.current = false;
+    }
   }
 
   function changeSpender(value: string) {
     setSpender(value.trim());
     setAllowance(null);
     setError(null);
+    setApprovalStatus('');
   }
 
   return <ToolShell active="safety" title="Token safety" subtitle="Check a token for risk signals and review a wallet’s ERC-20 approval." account={wallet.account} onConnect={wallet.connect} wide hideContext>
@@ -185,7 +227,7 @@ export function SafetyPage() {
       </label>
       <label className="tool-field">Token contract
         <input disabled={busy !== null} value={token} onKeyDown={event => { if (event.key === 'Enter') void scanToken(); }}
-          onChange={event => { setToken(event.target.value.trim()); setSecurity(null); setAllowance(null); setScanError(null); setError(null); }}
+          onChange={event => { setToken(event.target.value.trim()); setSecurity(null); setAllowance(null); setScanError(null); setError(null); setApprovalStatus(''); }}
           placeholder="0x…" autoComplete="off" autoCapitalize="none" spellCheck={false}/>
       </label>
     </section>
@@ -197,23 +239,26 @@ export function SafetyPage() {
           <Search size={17}/> {busy === 'scan' ? 'Scanning…' : 'Scan token'}
         </button>
         {scanError && <p className="tool-alert error" role="alert">{scanError}</p>}
-        {security && risk && <div className="security-results" aria-live="polite">
+        {security && risk && findings && <div className="security-results" aria-live="polite">
           <div className="security-token">
             <div><strong>{security.token_symbol || 'Token'}</strong><span>{security.token_name || getAddress(tokenAddress)}</span></div>
             <a href={`${network.explorer}/token/${getAddress(tokenAddress)}`} target="_blank" rel="noopener noreferrer">Explorer <ExternalLink size={13}/></a>
           </div>
           <div className={`risk-summary ${risk.tone}`}><ShieldCheck size={16}/><div><strong>{risk.label}</strong><span>A scan cannot establish that a token is safe.</span></div></div>
-          <dl>
+          {findings.flagged.length>0&&<div className="safety-findings"><strong>Flagged signals</strong><ul>{findings.flagged.map(label=><li key={label}>{label}</li>)}</ul></div>}
+          {findings.unknown.length>0&&<p className="tool-section-copy"><strong>Missing data</strong> {findings.unknown.join(', ')}.</p>}
+          <details className="safety-scan-detail"><summary>Full scan details</summary><dl>
             {securityFields.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{flag(security[key])}</dd></div>)}
             <div><dt>Buy tax</dt><dd>{taxValue(security.buy_tax)}</dd></div>
             <div><dt>Sell tax</dt><dd>{taxValue(security.sell_tax)}</dd></div>
             <div><dt>Holder count</dt><dd>{numericField(security.holder_count)?.toLocaleString('en-US') ?? 'Unknown'}</dd></div>
-          </dl>
+          </dl></details>
         </div>}
       </section>
       <section className="tool-panel">
         <h2 className="tool-section-title"><Ban size={19}/> Approval manager</h2>
         <p className="tool-section-copy">Read the connected wallet’s allowance for the selected token and one spender. Revoking sets that allowance to zero.</p>
+        <ToolHelp href="/docs/safety#inspect-an-allowance">What a spender can do</ToolHelp>
         <form onSubmit={event => { event.preventDefault(); void inspectAllowance(); }}>
           <label className="tool-field">Spender contract<input disabled={busy !== null} value={spender} onChange={event => changeSpender(event.target.value)} placeholder="0x…" autoComplete="off" autoCapitalize="none" spellCheck={false}/></label>
           <div className="spender-shortcuts">
@@ -222,14 +267,28 @@ export function SafetyPage() {
           </div>
           <button type="submit" className="tool-secondary-button" disabled={busy !== null} aria-busy={busy === 'allowance'}>{busy === 'allowance' ? 'Reading allowance…' : wallet.account ? 'Inspect allowance' : 'Connect & inspect'}</button>
         </form>
+        {approvalStatus && <p className="tool-alert" role="status">{approvalStatus}</p>}
         {approvalError && <p className="tool-alert error" role="alert">{approvalError}</p>}
         {allowance && allowanceMatches && <div className="allowance-card" aria-live="polite">
           <span>Current allowance on {network.name}</span>
           <strong>{allowance.formatted} {allowance.symbol}</strong>
           <small>{allowance.raw === 0n ? 'No approval is active for this token and spender.' : 'This spender can transfer up to this amount.'}</small>
-          {allowance.raw > 0n && <button className="revoke-button" disabled={busy !== null} aria-busy={busy === 'revoke'} onClick={revoke}><AlertTriangle size={16}/> {busy === 'revoke' ? 'Revocation in progress…' : 'Revoke allowance'}</button>}
+          {allowance.raw > 0n && <button className="revoke-button" disabled={busy !== null} aria-busy={busy === 'revoke'} onClick={()=>setReviewedAllowance(allowance)}><AlertTriangle size={16}/> {busy === 'revoke' ? 'Revocation in progress…' : 'Review revocation'}</button>}
         </div>}
       </section>
     </div>
+    <dialog className="review-dialog" ref={revokeDialog} aria-labelledby="revoke-review-title" onClose={()=>setReviewedAllowance(null)}>
+      {reviewedAllowance&&<>
+        <div className="review-dialog-head"><h2 id="revoke-review-title">Review revocation</h2><button type="button" aria-label="Close review" onClick={()=>setReviewedAllowance(null)}><X size={18}/></button></div>
+        <dl className="review-list">
+          <div><dt>Network</dt><dd>{network.name}</dd></div>
+          <div><dt>Token contract</dt><dd>{reviewedAllowance.token}</dd></div>
+          <div><dt>Spender</dt><dd>{reviewedAllowance.spender}<div><CopyToolValue value={reviewedAllowance.spender} label="Copy spender address"/></div></dd></div>
+          <div><dt>Current allowance</dt><dd>{reviewedAllowance.formatted} {reviewedAllowance.symbol}</dd></div>
+          <div><dt>New allowance</dt><dd>0 {reviewedAllowance.symbol}</dd></div>
+        </dl>
+        <div className="review-dialog-actions"><button className="tool-secondary-button" type="button" onClick={()=>setReviewedAllowance(null)}>Back</button><button className="tool-primary" type="button" disabled={!allowanceMatches||!!busy} onClick={()=>void revoke()}>Revoke in wallet</button></div>
+      </>}
+    </dialog>
   </ToolShell>;
 }

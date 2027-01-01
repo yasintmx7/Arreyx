@@ -555,3 +555,36 @@ strong, input, dd { font-variant-numeric: tabular-nums; }
 @media (max-width: 580px) {
   .safety-target { grid-template-columns: minmax(0,1fr); }
 }
+
+/* Review controls stay within their form and below native wallet dialogs. */
+.tool-action-bar { display: grid; gap: 5px; min-width: 0; }
+.tool-action-bar .tool-primary { margin-top: 0; }
+.tool-action-hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.tool-copy { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tool-copy > span { color: var(--muted); font-size: 12px; }
+.tool-token-details { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.tool-token-details summary { min-height: var(--tap-size); display: list-item; align-content: center; cursor: pointer; color: var(--accent); }
+.tool-token-details code { display: block; margin: 6px 0 10px; }
+.tool-help { display: inline-flex; min-height: var(--tap-size); align-items: center; gap: 6px; color: var(--accent); font-size: 12px; }
+.tool-help svg { flex: none; }
+@media (max-width: 767px) {
+  .tool-action-bar { position: sticky; bottom: 0; z-index: 2; padding: 8px 0 max(8px, env(safe-area-inset-bottom)); background: var(--surface); }
+  .tool-shell:has(input:focus, textarea:focus, dialog[open]) .tool-action-bar { position: static; padding-bottom: 0; }
+}
+.tool-activity-list, .tool-activity-entry ol { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.tool-activity-entry { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-action); }
+.tool-activity-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding-bottom: 8px; }
+.tool-activity-heading > span, .tool-activity-entry p, .tool-activity-step small { color: var(--muted); font-size: 12px; }
+.tool-activity-step { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px 14px; font-size: 13px; border-bottom: 1px solid var(--border); }
+.tool-activity-step strong, .tool-activity-step small { display: block; overflow-wrap: anywhere; }
+.tool-activity-step a { min-height: var(--tap-size); display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
+@media (max-width: 480px) { .tool-activity-step { grid-template-columns: minmax(0, 1fr) auto; } .tool-activity-step a { grid-column: 1 / -1; } }
+.twap-schedule-planner { border: 1px solid var(--border); border-radius: var(--radius-action); padding: 0 12px 8px; }
+.twap-schedule-planner summary { cursor: pointer; min-height: var(--tap-size); align-content: center; }
+.twap-schedule-planner .tool-field input { width: 100%; min-width: 0; }
+.twap-schedule-planner p { margin-bottom: 8px; }
+.orders-top > .tool-copy { margin-top: 8px; }
+.token-selection-network { display: flex; align-items: center; gap: 7px; }
+.safety-findings { color: var(--warning); font-size: 13px; }
+.safety-findings ul { padding-inline-start: 20px; }
+.safety-scan-detail summary { min-height: var(--tap-size); align-content: center; font-weight: 650; cursor: pointer; }
