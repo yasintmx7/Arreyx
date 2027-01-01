@@ -11,6 +11,8 @@ import { ToolShell } from './tool-shell';
 import { Skeleton } from './app-motion';
 import { colors, radius } from '@/lib/design-tokens';
 import { orderNetworks, type OrderChain } from '@/lib/native-orders';
+import { ShareToolView } from './tool-controls';
+import { saveToolFlow } from '@/lib/tool-flow-log';
 
 const CowSwapWidget = dynamic(() => import('@cowprotocol/widget-react').then(module => module.CowSwapWidget), { ssr: false, loading: () => <Skeleton label="Loading order interface"/> });
 type OrderStatus = { id:string; chain:number; status:'posted'|'fulfilled'|'cancelled'|'expired' };
@@ -44,6 +46,26 @@ function TwapFrame({chainId,provider,listeners,onRetry}:{chainId:OrderChain;prov
  </section>
 }
 
+function TwapSchedulePlanner() {
+  const [parts, setParts] = useState('');
+  const [minutes, setMinutes] = useState('');
+  const count = Number(parts);
+  const duration = Number(minutes);
+  const valid = Number.isSafeInteger(count) && count >= 2 && count <= 1000
+    && Number.isSafeInteger(duration) && duration > 0 && duration <= 525600;
+  const interval = valid ? new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(duration / count) : null;
+
+  return <details className="twap-schedule-planner">
+    <summary>Plan a schedule</summary>
+    <div className="tool-field-row">
+      <label className="tool-field">Number of parts<input inputMode="numeric" type="number" min={2} max={1000} step={1} value={parts} onChange={event=>setParts(event.target.value)}/></label>
+      <label className="tool-field">Total minutes<input inputMode="numeric" type="number" min={1} max={525600} step={1} value={minutes} onChange={event=>setMinutes(event.target.value)}/></label>
+    </div>
+    <p className="tool-section-copy" role="status">{interval ? `${count} parts · about ${interval} min between parts · ${duration} min total` : 'Enter the number of parts and total minutes to estimate the interval.'}</p>
+    <p className="tool-section-copy">Planning estimate. Enter and confirm the actual parts, timing and minimum received in CoW’s review.</p>
+  </details>;
+}
+
 function TwapWorkspace({wallet}:{wallet:WalletState}){
  const [chainId,setChainId]=useState<OrderChain>(1);
  const [retry,setRetry]=useState(0);
@@ -54,7 +76,13 @@ function TwapWorkspace({wallet}:{wallet:WalletState}){
  const injected=wallet.account&&wallet.provider?.on&&wallet.provider.removeListener?wallet.provider:undefined;
  const provider=standalone?undefined:injected as EthereumProvider|undefined;
  const frameKey=`${chainId}:${provider?wallet.account?.toLowerCase():'standalone'}:${retry}`;
- const listeners=useMemo<CowWidgetEventListeners>(()=>{const record=(next:OrderStatus)=>setOrders(previous=>[next,...previous.filter(order=>order.id!==next.id||order.chain!==next.chain)].slice(0,20));return[
+ const listeners=useMemo<CowWidgetEventListeners>(()=>{const record=(next:OrderStatus)=>{
+   setOrders(previous=>[next,...previous.filter(order=>order.id!==next.id||order.chain!==next.chain)].slice(0,20));
+   if (/^0x[a-f0-9]{64,112}$/i.test(next.id)) {
+     const chain=orderNetworks[next.chain as OrderChain];
+     saveToolFlow({id:`cow-twap:${next.chain}:${next.id}`,title:'CoW TWAP order event',network:chain?.name??`Chain ${next.chain}`,createdAt:Date.now(),status:next.status,orderUid:next.id});
+   }
+ };return[
   {event:CowWidgetEvents.ON_POSTED_ORDER,handler:payload=>record({id:payload.orderUid,chain:payload.chainId,status:'posted'})},
   {event:CowWidgetEvents.ON_FULFILLED_ORDER,handler:payload=>record({id:payload.order.uid,chain:payload.chainId,status:'fulfilled'})},
   {event:CowWidgetEvents.ON_CANCELLED_ORDER,handler:payload=>record({id:payload.order.uid,chain:payload.chainId,status:'cancelled'})},
@@ -73,7 +101,7 @@ function TwapWorkspace({wallet}:{wallet:WalletState}){
    </div>
    <aside className="tool-panel twap-guide">
     <div className="protocol-heading"><h2>Execution schedule</h2><NetworkIcon id={chainId} name={orderNetworks[chainId].name} size={30}/></div>
-    <p className="tool-section-copy">Choose a pair, an amount and a schedule in the CoW form. Check the minimum received and the minimum size of each part before you authorize it.</p>
+    <p className="tool-section-copy">In CoW’s review, check the number of parts, interval, total duration and minimum received per part.</p><TwapSchedulePlanner/>
     <div className="tool-alert"><ShieldCheck size={18} aria-hidden="true"/> Parts can expire unfilled. Keep funds and allowance available during the schedule.</div>
     <a className="tool-secondary-button" href="https://docs.cow.fi/cow-protocol/tutorials/cow-swap/twap" target="_blank" rel="noopener noreferrer">TWAP guide <ExternalLink size={15}/></a>
    </aside>
@@ -86,12 +114,24 @@ export function OrdersPage() {
   const wallet = useEvmWallet();
   const [mode, setMode] = useState<'limit' | 'advanced'>('limit');
   const [limitBusy, setLimitBusy] = useState(false);
+  useEffect(() => {
+    const readMode = () => setMode(new URLSearchParams(location.search).get('mode') === 'twap' ? 'advanced' : 'limit');
+    const frame = requestAnimationFrame(readMode);
+    window.addEventListener('popstate',readMode);
+    return () => { cancelAnimationFrame(frame);window.removeEventListener('popstate',readMode); };
+  }, []);
+  function changeMode(next:'limit'|'advanced') {
+    if (limitBusy) return;
+    setMode(next);
+    window.history.replaceState(null,'',next==='advanced'?'/orders?mode=twap':'/orders');
+  }
   return <ToolShell active="orders" title="Orders" subtitle="Set a limit price or schedule a trade through CoW Protocol." account={wallet.account} onConnect={wallet.connect} wide hideContext>
     <div className="orders-top">
       <div className="order-mode" role="group" aria-label="Order type">
-        <button type="button" className={mode === 'limit' ? 'active' : ''} aria-pressed={mode === 'limit'} onClick={() => setMode('limit')}><ListFilter size={16}/>Limit</button>
-        <button type="button" className={mode === 'advanced' ? 'active' : ''} aria-pressed={mode === 'advanced'} disabled={limitBusy} onClick={() => setMode('advanced')}><Clock3 size={16}/>TWAP</button>
+        <button type="button" className={mode === 'limit' ? 'active' : ''} aria-pressed={mode === 'limit'} onClick={() => changeMode('limit')}><ListFilter size={16}/>Limit</button>
+        <button type="button" className={mode === 'advanced' ? 'active' : ''} aria-pressed={mode === 'advanced'} disabled={limitBusy} onClick={() => changeMode('advanced')}><Clock3 size={16}/>TWAP</button>
       </div>
+      <ShareToolView path={mode==='advanced'?'/orders?mode=twap':'/orders'} label="Copy order view link"/>
       <p>{mode === 'limit' ? 'Trade at your limit price or better.' : 'Split a trade across multiple execution windows.'}</p>
     </div>
     <div hidden={mode !== 'limit'}>

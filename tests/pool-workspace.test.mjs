@@ -72,7 +72,7 @@ for(const protocol of [...new Set(poolDeployments.map(d=>d.protocol))]){
  await test(protocol+' registry, deposit and remove; exact approvals',async()=>{
   const p=await verifyPool(f.client,f.identity,owner);assert.equal(p.protocol,protocol);
   const deposit=await preparePoolReview(f.client,f.identity,owner,input('deposit'));assert.equal(deposit.tx.to,f.manager);assert.equal(deposit.allowances.length,2);assert.ok(deposit.minimum.every((x,i)=>x<=deposit.expected[i]));assert.ok(deposit.allowances.every(x=>x.amount===liq));
-  const removal=await preparePoolReview(f.client,f.identity,owner,input('remove',d.kind==='classic'?{}:{tokenId}));assert.ok(removal.minimum.some(x=>x>0n));assert.equal(removal.tx.to,f.manager);
+  const removal=await preparePoolReview(f.client,f.identity,owner,input('remove',d.kind==='classic'?{}:{tokenId}));assert.ok(removal.minimum.some(x=>x>0n));assert.equal(removal.tx.to,f.manager);assert.equal(removal.remaining.after,removal.remaining.before/2n);
   const collect=await preparePoolReview(f.client,f.identity,owner,input('collect',d.kind==='classic'?{}:{tokenId}));assert.ok(collect.tx.data.length>2);
   if(d.kind!=='classic'){const increase=await preparePoolReview(f.client,f.identity,owner,input('increase',{tokenId}));assert.equal(increase.tx.to,f.manager)}
   await executePoolReview(f.ctx,deposit);assert.equal(f.broadcasts.length,3);assert.equal(f.calls.length,3);for(const tx of f.broadcasts.slice(0,2)){const args=decodeFunctionData({abi:erc20Abi,data:tx.data}).args;assert.equal(args[0],f.manager);assert.equal(args[1],liq)}
@@ -88,7 +88,7 @@ for(const protocol of [...new Set(poolDeployments.map(d=>d.protocol))]){
 await test('Curve 3pool deposit, withdrawal, stake, unstake, CRV claim',async()=>{
  const d=poolDeployments[0],f=fixture(d,{curve:true}),st=fixture(d,{curve:true,staked:true});
  for(const action of ['deposit','remove','stake','claim'])assert.ok((await preparePoolReview(f.client,f.identity,owner,input(action))).tx.data.length>2);
- const removal=await preparePoolReview(f.client,f.identity,owner,input('remove'));assert.equal(removal.allowances.length,0);
+ const removal=await preparePoolReview(f.client,f.identity,owner,input('remove'));assert.equal(removal.allowances.length,0);assert.equal(removal.remaining.after,removal.remaining.before/2n);
  assert.ok((await preparePoolReview(st.client,st.identity,owner,input('unstake'))).tx.data.length>2);
 });
 await test('Factory mismatch, network mismatch and simulated revert prevent submission',async()=>{

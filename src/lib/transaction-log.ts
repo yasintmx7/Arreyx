@@ -1,4 +1,4 @@
-export type AppTransaction = { hash: string; title: string; network: string; explorer: string; createdAt: number; status: 'pending' | 'confirmed' | 'failed' };
+export type AppTransaction = { hash: string; flowId?: string; title: string; network: string; explorer: string; createdAt: number; status: 'pending' | 'confirmed' | 'failed' };
 
 const key = 'arreyx-transactions';
 function read(): AppTransaction[] {
