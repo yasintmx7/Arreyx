@@ -148,7 +148,7 @@ export function PoolExplorer({onManage}:{onManage:(pool:PoolListing)=>void}){
   const lastUpdate=Math.max(...rows.map(p=>p.updatedAt??0),0);
   return <div className="pool-discovery">
     <section className="pool-filter-panel tool-panel">
-      <div className="pool-filter-main"><label className="pool-search"><Search size={18}/><input type="search" aria-label="Search pools" placeholder="Token, DEX or address" value={query} onChange={e=>{setQuery(e.target.value);setSearchRequested(null)}}/></label><button className="tool-secondary-button" type="button" disabled={loading} onClick={()=>{setRevision(i=>i+1);setPage(1)}}><RefreshCw size={16}/> Refresh</button></div>
+      <div className="pool-filter-main"><label className="pool-search"><Search size={18}/><input type="search" aria-label="Search pools" placeholder="Search pools" value={query} onChange={e=>{setQuery(e.target.value);setSearchRequested(null)}}/></label><button className="tool-secondary-button" type="button" disabled={loading} onClick={()=>{setRevision(i=>i+1);setPage(1)}}><RefreshCw size={16}/> Refresh</button></div>
       <div className="pool-filter-controls"><label className="tool-field">Network<select aria-label="Pool network" value={chain} onChange={e=>{setChain(Number(e.target.value) as PoolChain|0);setPage(1);setRevision(0);setSearchRequested(null)}}><option value={0}>All networks</option>{Object.entries(poolNetworks).map(([id,n])=><option key={id} value={id}>{n.name}</option>)}</select></label>
         <details className="pool-extra-filters">
           <summary>More filters <ChevronDown size={16} aria-hidden="true"/>{(protocol !== 'all' || kind !== 'all' || sort !== 'volume' || onlyFavourites || onlySupported) && <span className="pool-filter-active">Active</span>}</summary>
