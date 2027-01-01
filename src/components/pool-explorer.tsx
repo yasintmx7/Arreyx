@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useMemo } from 'react';
-import { ArrowDownUp, ArrowRight, ArrowUpRight, CircleCheck, ExternalLink, RefreshCw, Search, Star, X, ChartNoAxesCombined, Info } from 'lucide-react';
+import { ArrowDownUp, ArrowRight, ArrowUpRight, Check, ChevronDown, CircleCheck, ExternalLink, RefreshCw, Search, Star, X, ChartNoAxesCombined, Info } from 'lucide-react';
 import { NetworkIcon,TokenIcon } from './token-icon';
 import { Skeleton } from './app-motion';
 import { featuredPools,isPoolChain,mayExecute,poolKey,poolNetworks,poolProtocols,type PoolChain,type PoolListing,type PoolProtocol } from '@/lib/pool-registry';
@@ -13,7 +13,20 @@ const marketUsd=(n:number|null)=>n===null?'—':new Intl.NumberFormat('en-US',{s
 const pct=(v:number|null)=>v===null?'—':new Intl.NumberFormat('en-US',{maximumFractionDigits:3}).format(v)+'%';
 export function ProtocolMark({protocol}:{protocol:PoolProtocol|null}){const p=protocol?poolProtocols[protocol]:null;return <span className="pool-protocol-mark" style={{color:p?.color}} aria-hidden="true">{p?.short??'DEX'}</span>}
 export function PoolIdentityBlock({pool}:{pool:PoolListing}){return <div className="pool-identity"><div className="pool-token-stack">{pool.tokens.slice(0,3).map(token=><TokenIcon key={token.address} chainId={pool.chainId} address={token.address} name={token.symbol} fallback={token.logo} size={36}/>)}</div><div className="pool-identity-text"><strong>{pool.name}</strong><span><NetworkIcon id={pool.chainId} name={poolNetworks[pool.chainId].name} size={14}/>{poolNetworks[pool.chainId].name}<span aria-hidden="true">·</span>{pool.kind==='unknown'?'Pool':pool.kind[0].toUpperCase()+pool.kind.slice(1)}</span></div></div>}
-export function PoolMetrics({pool}:{pool:PoolListing}){return <div className="pool-metrics"><div><span>TVL</span><b>{marketUsd(pool.tvl)}</b></div><div><span>24h volume</span><b>{marketUsd(pool.volume)}</b></div><div><span>Swap fee</span><b>{pct(pool.fee)}</b></div><div><span>Annualized gross fees / TVL</span><b>{pct(grossFeeRunRate(pool))}</b></div></div>}
+export function PoolMetrics({ pool, compact = false }: { pool: PoolListing; compact?: boolean }) {
+  const feeMetrics = <>
+    <div><span>Swap fee</span><b>{pct(pool.fee)}</b></div>
+    <div><span>Annualized gross fees / TVL</span><b>{pct(grossFeeRunRate(pool))}</b></div>
+  </>;
+  return <div className={compact ? "pool-metrics compact" : "pool-metrics"}>
+    <div><span>TVL</span><b>{marketUsd(pool.tvl)}</b></div>
+    <div><span>24h volume</span><b>{marketUsd(pool.volume)}</b></div>
+    {compact ? <details className="pool-fees">
+      <summary>Fee details <ChevronDown size={14} aria-hidden="true"/></summary>
+      <div className="pool-metrics">{feeMetrics}</div>
+    </details> : feeMetrics}
+  </div>;
+}
 type Detail={pool:PoolListing;verified:VerifiedPool|null;checking:boolean;error:string;chart:{time:number;close:number}[]|null;marketError:string};
 function PoolChart({points}:{points:Detail['chart']}){if(points===null)return <Skeleton label="Loading price chart"/>;if(points.length<2)return <p className="pool-empty-note">Historical price chart unavailable.</p>;const min=Math.min(...points.map(x=>x.close)),max=Math.max(...points.map(x=>x.close)),delta=max-min||max*.001||1;const coords=points.map((p,i)=>[10+i*380/(points.length-1),102-(p.close-min)/delta*86]);const line=coords.map(x=>x.join(',')).join(' ');return <div className="pool-chart"><div><span>30-day daily close · USD</span><strong>{new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumSignificantDigits:6}).format(points.at(-1)!.close)}</strong></div><svg viewBox="0 0 400 120" role="img" aria-label="Historical daily closing prices, in US dollars"><path d="M10 102H390 M10 60H390 M10 16H390" fill="none" stroke="var(--border)" strokeDasharray="4 6"/><polygon points={`10,102 ${line} 390,102`} fill="var(--accent)" opacity=".07"/><polyline points={line} stroke="var(--accent)" strokeWidth="2" fill="none" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/></svg><div><span>{new Date(points[0].time*1000).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span><span>{new Date(points.at(-1)!.time*1000).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span></div></div>}
 const poolPreferencesKey='arreyx-pool-preferences';
@@ -23,18 +36,31 @@ function PoolComparison({ pools, onRemove }: { pools: PoolListing[]; onRemove: (
   return <section className="tool-panel pool-comparison" aria-label="Compare pools">
     <h2>Compare pools <small>{pools.length}/2</small></h2>
     {pools.length === 1 && <p className="tool-section-copy">Pin one more pool to compare.</p>}
-    <div className="pool-comparison-grid">{pools.map(pool => <article key={poolKey(pool)}>
-      <PoolIdentityBlock pool={pool}/>
-      <dl className="review-list">
-        <div><dt>Protocol</dt><dd>{pool.dexName}</dd></div>
-        <div><dt>Position type</dt><dd>{pool.kind === 'concentrated' ? 'Concentrated NFT' : pool.kind === 'unknown' ? 'Unavailable' : pool.kind + ' LP'}</dd></div>
-        <div><dt>TVL</dt><dd>{marketUsd(pool.tvl)}</dd></div>
-        <div><dt>24h volume</dt><dd>{marketUsd(pool.volume)}</dd></div>
-        <div><dt>Swap fee</dt><dd>{pct(pool.fee)}</dd></div>
-        <div><dt>Market snapshot</dt><dd>{pool.updatedAt ? new Date(pool.updatedAt).toLocaleString() : 'Unavailable'}</dd></div>
-      </dl>
-      <button className="tool-secondary-button" type="button" onClick={() => onRemove(pool)}>Unpin {pool.name}</button>
-    </article>)}</div>
+    <table className="pool-comparison-table" aria-label="Pinned pool metrics">
+      <thead><tr>
+        <th scope="col">Pool</th>
+        {pools.map(pool => <th key={poolKey(pool)} scope="col">
+          <PoolIdentityBlock pool={pool}/>
+        </th>)}
+      </tr></thead>
+      <tbody>
+        {[
+          { label: 'Protocol', values: pools.map(pool => pool.dexName) },
+          { label: 'Position type', values: pools.map(pool => pool.kind === 'concentrated' ? 'Concentrated NFT' : pool.kind === 'unknown' ? 'Unavailable' : pool.kind + ' LP') },
+          { label: 'TVL', values: pools.map(pool => marketUsd(pool.tvl)) },
+          { label: '24h volume', values: pools.map(pool => marketUsd(pool.volume)) },
+          { label: 'Swap fee', values: pools.map(pool => pct(pool.fee)) },
+          { label: 'Market snapshot', values: pools.map(pool => pool.updatedAt ? new Date(pool.updatedAt).toLocaleString() : 'Unavailable') },
+        ].map(({ label, values }) => <tr key={label}>
+          <th scope="row">{label}</th>
+          {pools.map((pool, index) => <td key={poolKey(pool)}>{values[index]}</td>)}
+        </tr>)}
+      </tbody>
+      <tfoot><tr>
+        <td/>
+        {pools.map(pool => <td key={poolKey(pool)}><button className="tool-secondary-button" type="button" onClick={() => onRemove(pool)} aria-label={`Unpin ${pool.name} on ${poolNetworks[pool.chainId].name}`}>Unpin</button></td>)}
+      </tr></tfoot>
+    </table>
     <ToolHelp href="/docs/liquidity#explore-pools">How pool fees and metrics work</ToolHelp>
   </section>;
 }
@@ -122,14 +148,38 @@ export function PoolExplorer({onManage}:{onManage:(pool:PoolListing)=>void}){
   const lastUpdate=Math.max(...rows.map(p=>p.updatedAt??0),0);
   return <div className="pool-discovery">
     <section className="pool-filter-panel tool-panel">
-      <div className="pool-filter-main"><label className="pool-search"><Search size={18}/><input type="search" aria-label="Search pools" placeholder="Search token, DEX or address" value={query} onChange={e=>{setQuery(e.target.value);setSearchRequested(null)}}/></label><button className="tool-secondary-button" type="button" disabled={loading} onClick={()=>{setRevision(i=>i+1);setPage(1)}}><RefreshCw size={16}/> Refresh</button></div>
-      <div className="pool-filters"><label className="tool-field">Network<select aria-label="Pool network" value={chain} onChange={e=>{setChain(Number(e.target.value) as PoolChain|0);setPage(1);setRevision(0);setSearchRequested(null)}}><option value={0}>All networks</option>{Object.entries(poolNetworks).map(([id,n])=><option key={id} value={id}>{n.name}</option>)}</select></label><label className="tool-field">Protocol<select aria-label="Pool protocol" value={protocol} onChange={e=>setProtocol(e.target.value as PoolProtocol|'all')}><option value="all">All protocols</option>{Object.entries(poolProtocols).map(([id,p])=><option key={id} value={id}>{p.name}</option>)}</select></label><label className="tool-field">Pool type<select aria-label="Pool type" value={kind} onChange={e=>setKind(e.target.value)}><option value="all">All types</option><option value="concentrated">Concentrated</option><option value="stable">Stable</option><option value="volatile">Volatile</option></select></label><label className="tool-field"><span><ArrowDownUp size={12}/> Sort by</span><select aria-label="Sort pools" value={sort} onChange={e=>setSort(e.target.value)}><option value="volume">24h volume</option><option value="tvl">TVL</option><option value="fee">Annualized gross fees / TVL</option></select></label></div>
-      <div className="pool-filter-bottom"><div><button type="button" className="tool-secondary-button ui-choice" aria-pressed={onlyFavourites} onClick={()=>setOnlyFavourites(v=>!v)}><Star size={16}/> Favourites</button><button type="button" className="tool-secondary-button ui-choice" aria-pressed={onlySupported} onClick={()=>setOnlySupported(v=>!v)}><CircleCheck size={16}/> Supported protocols only</button></div><button className="pool-text-button" type="button" onClick={clear}>Clear filters</button></div>
+      <div className="pool-filter-main"><label className="pool-search"><Search size={18}/><input type="search" aria-label="Search pools" placeholder="Token, DEX or address" value={query} onChange={e=>{setQuery(e.target.value);setSearchRequested(null)}}/></label><button className="tool-secondary-button" type="button" disabled={loading} onClick={()=>{setRevision(i=>i+1);setPage(1)}}><RefreshCw size={16}/> Refresh</button></div>
+      <div className="pool-filter-controls"><label className="tool-field">Network<select aria-label="Pool network" value={chain} onChange={e=>{setChain(Number(e.target.value) as PoolChain|0);setPage(1);setRevision(0);setSearchRequested(null)}}><option value={0}>All networks</option>{Object.entries(poolNetworks).map(([id,n])=><option key={id} value={id}>{n.name}</option>)}</select></label>
+        <details className="pool-extra-filters">
+          <summary>More filters <ChevronDown size={16} aria-hidden="true"/>{(protocol !== 'all' || kind !== 'all' || sort !== 'volume' || onlyFavourites || onlySupported) && <span className="pool-filter-active">Active</span>}</summary>
+          <div className="pool-filters"><label className="tool-field">Protocol<select aria-label="Pool protocol" value={protocol} onChange={e=>setProtocol(e.target.value as PoolProtocol|'all')}><option value="all">All protocols</option>{Object.entries(poolProtocols).map(([id,p])=><option key={id} value={id}>{p.name}</option>)}</select></label><label className="tool-field">Pool type<select aria-label="Pool type" value={kind} onChange={e=>setKind(e.target.value)}><option value="all">All types</option><option value="concentrated">Concentrated</option><option value="stable">Stable</option><option value="volatile">Volatile</option></select></label><label className="tool-field"><span><ArrowDownUp size={12}/> Sort by</span><select aria-label="Sort pools" value={sort} onChange={e=>setSort(e.target.value)}><option value="volume">24h volume</option><option value="tvl">TVL</option><option value="fee">Annualized gross fees / TVL</option></select></label></div>
+          <div className="pool-filter-bottom"><div><button type="button" className="tool-secondary-button ui-choice" aria-pressed={onlyFavourites} onClick={()=>setOnlyFavourites(v=>!v)}><Star size={16}/> Favourites</button><button type="button" className="tool-secondary-button ui-choice" aria-pressed={onlySupported} onClick={()=>setOnlySupported(v=>!v)}><CircleCheck size={16}/> Supported protocols only</button></div><button className="pool-text-button" type="button" onClick={clear}>Clear filters</button></div>
+        </details>
+      </div>
     </section>
     <PoolComparison pools={compared} onRemove={togglePin}/>
     <div className="pool-result-heading"><div><h2>Explore pools <span>{list.length}</span></h2><p>{loading?'Loading market snapshots…':lastUpdate?'Market data fetched '+new Date(lastUpdate).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'Showing registry pools · live metrics unavailable'}</p></div><span className="pool-market-source"><span className={lastUpdate?'pool-live-dot':''}/> {lastUpdate?'GeckoTerminal':'On-chain registry'}</span></div>
     {error&&<p className="tool-alert error" role="status">{error}</p>}
-    <div className="pool-results">{list.map(pool=><article className="pool-row tool-panel" key={poolKey(pool)}><div className="pool-row-heading"><PoolIdentityBlock pool={pool}/><button type="button" className="pool-favourite" aria-label={(favourites.includes(poolKey(pool))?'Remove favourite ':'Favourite ')+pool.name} aria-pressed={favourites.includes(poolKey(pool))} onClick={()=>favourite(pool)}><Star size={19} fill={favourites.includes(poolKey(pool))?'currentColor':'none'}/></button></div><div className="pool-row-protocol"><ProtocolMark protocol={pool.protocol}/><div><strong>{pool.dexName}</strong><span>{mayExecute(pool)?'Verify for execution':'Discovery only'}</span></div></div><PoolMetrics pool={pool}/><div className="pool-row-actions"><button type="button" className="tool-secondary-button pool-review-button" onClick={e=>open(pool,e.currentTarget)}>View pool <ArrowUpRight size={16}/></button><button type="button" className="tool-secondary-button ui-choice" aria-label={`Compare ${pool.name} on ${poolNetworks[pool.chainId].name}`} aria-pressed={pins.some(pin=>poolKey(pin)===poolKey(pool))} disabled={pins.length>=2&&!pins.some(pin=>poolKey(pin)===poolKey(pool))} onClick={()=>togglePin(pool)}>Compare</button></div></article>)}</div>
+    <div className="pool-results">{list.map(pool => {
+      const key = poolKey(pool);
+      const isFavourite = favourites.includes(key);
+      const pinned = pins.some(pin => poolKey(pin) === key);
+      return <article className="pool-row tool-panel" data-pinned={pinned} key={key}>
+        <div className="pool-row-heading">
+          <PoolIdentityBlock pool={pool}/>
+          <button type="button" className="pool-favourite" aria-label={(isFavourite ? 'Remove favourite ' : 'Favourite ') + pool.name} aria-pressed={isFavourite} onClick={() => favourite(pool)}><Star size={19} fill={isFavourite ? 'currentColor' : 'none'}/></button>
+        </div>
+        <PoolMetrics pool={pool} compact/>
+        <div className="pool-row-protocol">
+          <ProtocolMark protocol={pool.protocol}/>
+          <div><strong>{pool.dexName}</strong><span>{mayExecute(pool) ? 'Verify for execution' : 'Discovery only'}</span></div>
+        </div>
+        <div className="pool-row-actions">
+          <button type="button" className="tool-secondary-button pool-review-button" onClick={e => open(pool, e.currentTarget)}>View pool <ArrowUpRight size={16}/></button>
+          <button type="button" className="tool-secondary-button ui-choice" aria-label={`Compare ${pool.name} on ${poolNetworks[pool.chainId].name}`} aria-pressed={pinned} disabled={pins.length >= 2 && !pinned} onClick={() => togglePin(pool)}>{pinned && <Check size={14} aria-hidden="true"/>}{pinned ? 'Pinned' : 'Compare'}</button>
+        </div>
+      </article>;
+    })}</div>
     {chain!==0&&query.trim().length>=2&&<div className="pool-search-more">
       <button type="button" className="tool-secondary-button" disabled={searching} onClick={()=>setSearchRequested({chain,query:query.trim()})}>{searching?'Searching…':'Search more pools on '+poolNetworks[chain].name}</button>
       {providerSearch?.error&&<p role="alert" className="tool-alert error">{providerSearch.error}</p>}
