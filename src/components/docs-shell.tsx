@@ -89,7 +89,13 @@ export function DocsShell({ items, children }: { items: DocsIndexItem[]; childre
       <aside className="docs-toc" aria-label="On this page"><h2><List size={14} />On this page</h2><nav>{page.sections.map(section => <a key={section.id} className={activeHeading === section.id ? 'active' : ''} aria-current={activeHeading === section.id ? 'location' : undefined} href={`#${section.id}`}>{section.title}</a>)}</nav></aside>
     </div>
 
-    <dialog className="docs-search-dialog" ref={searchDialog} aria-label="Search documentation">
+    <dialog className="docs-search-dialog" ref={searchDialog} aria-label="Search documentation" onKeyDown={event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        searchDialog.current?.close();
+      }
+    }}>
       <div className="docs-search-input"><Search size={20} /><input ref={searchInput} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search the docs..." aria-label="Search the docs" onKeyDown={event => { if (event.key === 'Enter' && results[0]) { event.preventDefault(); searchDialog.current?.close(); setMenuOpen(false); router.push(results[0].href); } }} /><button onClick={() => searchDialog.current?.close()} aria-label="Close search"><X size={18} /></button></div>
       <div className="docs-search-results" aria-live="polite"><p className="docs-search-caption">{query.trim() ? `${results.length} result${results.length === 1 ? '' : 's'}` : 'Start exploring'}</p>{results.length ? results.map(item => <Link key={item.href} href={item.href} onClick={() => { searchDialog.current?.close(); setMenuOpen(false); }}><BookOpen size={18} /><div><small>{item.group}</small><strong>{item.title}</strong><span>{item.description}</span></div><ChevronRight size={16} /></Link>) : <p className="docs-search-empty">No matching guides. Try a token, network, or tool name.</p>}</div>
       <div className="docs-search-footer"><span>Search ArreyX documentation</span><span><kbd>Esc</kbd> to close</span></div>
